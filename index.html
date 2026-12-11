@@ -13,17 +13,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- Leaflet, Tailwind, Lucide Icons, Turf.js, Chart.js -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- เปลี่ยน CDN เป็น cdnjs และ jsDelivr ทั้งหมด เพื่อไม่ให้ถูกบล็อก -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 
   <style>
     * { font-family: 'Prompt', sans-serif; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1e293b; }
-    #map { width: 100%; height: 100%; z-index: 1; }
+    #map { width: 100%; height: 100%; z-index: 1; background: #0f172a; }
     .leaflet-control-zoom { display: none !important; }
 
     #bottomSheet {
@@ -39,6 +39,7 @@
       background: #ffffff; color: #334155;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 3px 10px rgba(0,0,0,0.22); transition: all 0.15s ease;
+      cursor: pointer; border: none;
     }
     .map-fab:active { transform: scale(0.92); }
     .map-fab.active { background: #0284c7; color: #ffffff; }
@@ -52,7 +53,7 @@
   <!-- แถบสถานะด้านบนสุด -->
   <div class="fixed top-0 left-0 right-0 z-[900] bg-white/95 backdrop-blur-sm px-3 py-1.5 flex items-center justify-between border-b border-slate-200 shadow-sm">
     <div class="flex items-center gap-2">
-      <span class="font-bold text-slate-800 text-sm tracking-tight">Field-GIS v3.0</span>
+      <span class="font-bold text-slate-800 text-sm tracking-tight">Field-GIS v3.1</span>
       <span id="networkBadge" class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700 flex items-center gap-1">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ออนไลน์
       </span>
@@ -117,7 +118,7 @@
     <button onclick="toggleMeasureMode()" id="measureBtn" class="map-fab" title="วัดระยะทาง/พื้นที่">
       <i data-lucide="ruler" class="w-5 h-5"></i>
     </button>
-    <button onclick="toggleBaseMap()" class="map-fab" title="สลับแผนที่พื้นหลัง">
+    <button onclick="toggleBaseMap()" class="map-fab" title="สลับแผนที่ (Esri / Google / ถนน)">
       <i data-lucide="layers" class="w-5 h-5"></i>
     </button>
   </div>
@@ -175,7 +176,6 @@
     </div>
 
     <div class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-6xl mx-auto w-full pb-12">
-      <!-- ตัวกรอง + ปุ่ม Export -->
       <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-1 min-w-[220px]">
           <select id="dashFilterYear" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700">
@@ -195,7 +195,6 @@
         </div>
       </div>
 
-      <!-- การ์ดตัวเลขสรุป 4 ใบ -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
           <div class="flex items-center justify-between text-slate-500 text-xs">
@@ -234,7 +233,6 @@
         </div>
       </div>
 
-      <!-- โซนกราฟวิเคราะห์ -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
           <h3 class="font-bold text-slate-800 text-sm mb-1">ความสูงเฉลี่ยแยกตามระยะอายุ (ซม.)</h3>
@@ -255,7 +253,6 @@
         </div>
       </div>
 
-      <!-- ตารางติดตามสถานะรายแปลง -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-100">
           <h3 class="font-bold text-slate-800 text-sm">ตารางติดตามสถานะการเก็บข้อมูลรายแปลง</h3>
@@ -557,7 +554,8 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- โหลด Leaflet JS จาก cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
     const TOTAL_POINTS = 4;
     const PLANTS_PER_POINT = 10;
@@ -606,8 +604,7 @@
       ]
     };
 
-    let map, satelliteLayer, streetLayer, geojsonLayer, userMarker;
-    let isSatellite = true;
+    let map, baseLayers = [], currentBaseIdx = 0, geojsonLayer, userMarker;
     let currentGeojson = null;
     let selectedFeature = null;
     let growthLogs = [];
@@ -617,7 +614,7 @@
 
     let isMeasureMode = false;
     let measurePoints = [];
-    let measureLayerGroup = L.layerGroup();
+    let measureLayerGroup = null;
 
     let activePoint = 1;
     let draftPointsData = {};
@@ -627,31 +624,48 @@
     let pestChartInstance = null;
 
     window.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
       initMap();
       loadLocalStorageData();
       updateNetworkStatus();
       window.addEventListener('online', () => { updateNetworkStatus(); syncPendingData(); });
       window.addEventListener('offline', updateNetworkStatus);
 
-      // ลงทะเบียน Service Worker สำหรับใช้งานออฟไลน์เต็มรูปแบบ
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
     });
 
     function initMap() {
+      if (typeof L === 'undefined') {
+        alert('ไม่สามารถโหลดไลบรารีแผนที่ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือลองเปิดผ่านมือถือ');
+        return;
+      }
+
       map = L.map('map', { zoomControl: false, attributionControl: false }).setView([13.8408, 102.1262], 16);
-      satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
-      streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
-      satelliteLayer.addTo(map);
-      measureLayerGroup.addTo(map);
+
+      // เตรียมแผนที่พื้นหลัง 3 ชั้น (ดาวเทียม Esri, ดาวเทียม Google Hybrid, แผนที่ถนน OSM)
+      const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+      const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 });
+      const osmStreet = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+
+      baseLayers = [esriSat, googleHybrid, osmStreet];
+      baseLayers[0].addTo(map);
+
+      measureLayerGroup = L.layerGroup().addTo(map);
 
       map.on('click', (e) => {
         if (!isMeasureMode) return;
         measurePoints.push([e.latlng.lng, e.latlng.lat]);
         updateMeasureGraphics();
       });
+    }
+
+    function toggleBaseMap() {
+      if (!map || baseLayers.length === 0) return;
+      map.removeLayer(baseLayers[currentBaseIdx]);
+      currentBaseIdx = (currentBaseIdx + 1) % baseLayers.length;
+      baseLayers[currentBaseIdx].addTo(map);
     }
 
     function loadLocalStorageData() {
@@ -691,6 +705,7 @@
     }
 
     function renderPolygons() {
+      if (!map || typeof L === 'undefined') return;
       if (geojsonLayer) map.removeLayer(geojsonLayer);
       layersByPlotId = {};
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -734,10 +749,15 @@
 
     function clearSearch() { document.getElementById('searchInput').value = ''; renderPolygons(); }
 
+    function calcAreaRai(feature) {
+      if (typeof turf !== 'undefined') return turf.area(feature) / 1600;
+      return 0;
+    }
+
     function selectPlot(feature, layer) {
       selectedFeature = feature;
       const p = feature.properties || {};
-      const areaRai = p.area_rai || p.พื้นที่ || (turf.area(feature) / 1600).toFixed(2);
+      const areaRai = p.area_rai || p.พื้นที่ || calcAreaRai(feature).toFixed(2);
       const plotId = String(p.plot_id || p.รหัสแปลง || '-');
 
       document.getElementById('d_variety_badge').textContent = `พันธุ์: ${p.variety || p.พันธุ์อ้อย || '-'}`;
@@ -809,7 +829,7 @@
       filteredFeatures.forEach(f => {
         const p = f.properties || {};
         const a = parseFloat(p.area_rai || p.พื้นที่);
-        const areaVal = isNaN(a) ? (turf.area(f) / 1600) : a;
+        const areaVal = isNaN(a) ? calcAreaRai(f) : a;
         totalArea += areaVal;
 
         const varName = p.variety || p.พันธุ์อ้อย || 'ไม่ระบุพันธุ์';
@@ -891,7 +911,7 @@
         const p = f.properties || {};
         const plotId = String(p.plot_id || p.รหัสแปลง || '-');
         const area = parseFloat(p.area_rai || p.พื้นที่);
-        const areaStr = isNaN(area) ? (turf.area(f) / 1600).toFixed(2) : area.toFixed(2);
+        const areaStr = isNaN(area) ? calcAreaRai(f).toFixed(2) : area.toFixed(2);
 
         const plotGrowth = filteredGrowth.filter(g => String(g.plot_id) === plotId);
         const plotPest = filteredPest.filter(x => String(x.plot_id) === plotId);
@@ -1228,8 +1248,7 @@
     }
 
     function downloadCSV(headers, rows, filename) {
-      const csv = '﻿' + [headers.join(','), ...rows].join('
-');
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1288,7 +1307,7 @@
     }
 
     function locateUser() {
-      if (!navigator.geolocation) return;
+      if (!navigator.geolocation || !map) return;
       navigator.geolocation.getCurrentPosition((pos) => {
         const { latitude, longitude } = pos.coords;
         currentUserCoords = [latitude, longitude];
@@ -1299,13 +1318,9 @@
     }
 
     function fitAllPlots() {
-      if (geojsonLayer && geojsonLayer.getBounds().isValid()) map.fitBounds(geojsonLayer.getBounds(), { padding: [30, 30] });
-    }
-
-    function toggleBaseMap() {
-      if (isSatellite) { map.removeLayer(satelliteLayer); streetLayer.addTo(map); }
-      else { map.removeLayer(streetLayer); satelliteLayer.addTo(map); }
-      isSatellite = !isSatellite;
+      if (map && geojsonLayer && geojsonLayer.getBounds().isValid()) {
+        map.fitBounds(geojsonLayer.getBounds(), { padding: [30, 30] });
+      }
     }
 
     function toggleMeasureMode() {
@@ -1316,19 +1331,21 @@
     }
 
     function clearMeasure() {
-      measurePoints = []; measureLayerGroup.clearLayers();
+      measurePoints = [];
+      if (measureLayerGroup) measureLayerGroup.clearLayers();
       document.getElementById('measureResult').textContent = 'ระยะทาง: 0 ม. | พื้นที่: 0 ไร่';
     }
 
     function updateMeasureGraphics() {
+      if (!measureLayerGroup) return;
       measureLayerGroup.clearLayers();
       measurePoints.forEach(pt => L.circleMarker([pt[1], pt[0]], { radius: 5, color: '#f59e0b', fillColor: '#fff', fillOpacity: 1 }).addTo(measureLayerGroup));
       let dist = 0, area = 0;
-      if (measurePoints.length >= 2) {
+      if (measurePoints.length >= 2 && typeof turf !== 'undefined') {
         dist = turf.length(turf.lineString(measurePoints), { units: 'meters' });
         L.polyline(measurePoints.map(p => [p[1], p[0]]), { color: '#f59e0b', weight: 3 }).addTo(measureLayerGroup);
       }
-      if (measurePoints.length >= 3) {
+      if (measurePoints.length >= 3 && typeof turf !== 'undefined') {
         area = turf.area(turf.polygon([[...measurePoints, measurePoints[0]]])) / 1600;
         L.polygon(measurePoints.map(p => [p[1], p[0]]), { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.25 }).addTo(measureLayerGroup);
       }
