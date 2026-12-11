@@ -6,19 +6,16 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Field GIS Trial Designer v4.0 - ระบบจัดการแปลงทดลองภาคสนาม</title>
+  <title>Field GIS Trial Designer v4.1 - Self-Hosted</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- CDN: cdnjs & jsDelivr -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <!-- โหลด Leaflet CSS จากโฟลเดอร์ ./libs/ ใน Repository ของตัวเอง -->
+  <link rel="stylesheet" href="./libs/leaflet.min.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 
   <style>
     * { font-family: 'Prompt', sans-serif; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -39,7 +36,7 @@
       background: #ffffff; color: #334155;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 3px 10px rgba(0,0,0,0.22); transition: all 0.15s ease;
-      cursor: pointer; border: none;
+      cursor: pointer; border: none; font-size: 16px; font-weight: 700;
     }
     .map-fab:active { transform: scale(0.92); }
     .map-fab.active { background: #0284c7; color: #ffffff; }
@@ -53,24 +50,23 @@
   <!-- แถบสถานะด้านบนสุด -->
   <div class="fixed top-0 left-0 right-0 z-[900] bg-white/95 backdrop-blur-sm px-3 py-1.5 flex items-center justify-between border-b border-slate-200 shadow-sm">
     <div class="flex items-center gap-2">
-      <span class="font-bold text-slate-800 text-sm tracking-tight">Field-GIS v4.0</span>
+      <span class="font-bold text-slate-800 text-sm tracking-tight">Field-GIS v4.1</span>
       <span id="networkBadge" class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700 flex items-center gap-1">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ออนไลน์
       </span>
     </div>
     <div class="flex items-center gap-1.5">
       <button onclick="syncPendingData()" id="syncBtn" class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm hidden">
-        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
         <span>ซิงก์ (<span id="pendingCount">0</span>)</span>
       </button>
       <button onclick="openAdminDesigner()" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm">
-        <i data-lucide="sliders" class="w-3.5 h-3.5"></i> ดีไซน์ฟอร์ม
+        <span>ดีไซน์ฟอร์ม</span>
       </button>
       <button onclick="openDashboard()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm">
-        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> สรุปผล
+        <span>สรุปผล</span>
       </button>
       <button onclick="openModal('importModal')" class="text-xs bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm">
-        <i data-lucide="upload" class="w-3.5 h-3.5"></i> QGIS
+        <span>QGIS</span>
       </button>
     </div>
   </div>
@@ -79,30 +75,24 @@
   <div class="fixed top-10 left-0 right-0 z-[850] px-3 pt-2 pointer-events-none">
     <div class="max-w-xl mx-auto space-y-2 pointer-events-auto">
       <div class="relative flex items-center bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
-        <div class="pl-3.5 text-sky-600"><i data-lucide="search" class="w-5 h-5"></i></div>
+        <div class="pl-3.5 text-sky-600">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
         <input type="text" id="searchInput" onkeyup="renderPolygons()"
           placeholder="ค้นหา โควต้า รหัสแปลง ชื่อชาวไร่ ผู้รับผิดชอบ"
           class="w-full py-2.5 px-3 text-sm text-slate-700 placeholder-slate-400 focus:outline-none" />
-        <button onclick="clearSearch()" id="clearSearchBtn" class="pr-3 text-slate-400 hidden">
-          <i data-lucide="x-circle" class="w-4 h-4"></i>
-        </button>
+        <button onclick="clearSearch()" id="clearSearchBtn" class="pr-3 text-slate-400 hidden">✕</button>
       </div>
 
       <div class="grid grid-cols-2 gap-2">
-        <div class="relative">
-          <select id="filterYear" onchange="renderPolygons()"
-            class="w-full appearance-none bg-white border border-sky-400/70 text-slate-700 text-xs font-medium py-2 px-3 pr-7 rounded-lg shadow-sm focus:outline-none">
-            <option value="ALL">ปีการผลิต: ทั้งหมด</option>
-          </select>
-          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-2 top-2 pointer-events-none"></i>
-        </div>
-        <div class="relative">
-          <select id="filterZone" onchange="renderPolygons()"
-            class="w-full appearance-none bg-white border border-sky-400/70 text-slate-700 text-xs font-medium py-2 px-3 pr-7 rounded-lg shadow-sm focus:outline-none">
-            <option value="ALL">เขต/โครงการ: ทั้งหมด</option>
-          </select>
-          <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-2 top-2 pointer-events-none"></i>
-        </div>
+        <select id="filterYear" onchange="renderPolygons()"
+          class="w-full bg-white border border-sky-400/70 text-slate-700 text-xs font-medium py-2 px-3 rounded-lg shadow-sm focus:outline-none">
+          <option value="ALL">ปีการผลิต: ทั้งหมด</option>
+        </select>
+        <select id="filterZone" onchange="renderPolygons()"
+          class="w-full bg-white border border-sky-400/70 text-slate-700 text-xs font-medium py-2 px-3 rounded-lg shadow-sm focus:outline-none">
+          <option value="ALL">เขต/โครงการ: ทั้งหมด</option>
+        </select>
       </div>
     </div>
   </div>
@@ -110,19 +100,19 @@
   <!-- แผนที่ -->
   <div id="map"></div>
 
-  <!-- ปุ่มเครื่องมือด้านขวา -->
+  <!-- ปุ่มเครื่องมือด้านขวา (ใช้ Inline SVG ในตัว ไม่พึ่งไลบรารีไอคอนภายนอก) -->
   <div class="fixed right-3 top-36 z-[800] flex flex-col gap-2.5">
     <button onclick="locateUser()" class="map-fab !bg-sky-500 !text-white" title="ตำแหน่งปัจจุบัน">
-      <i data-lucide="crosshair" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
     </button>
     <button onclick="fitAllPlots()" class="map-fab" title="ขยายดูแปลงทั้งหมด">
-      <i data-lucide="maximize" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
     </button>
     <button onclick="toggleMeasureMode()" id="measureBtn" class="map-fab" title="วัดระยะทาง/พื้นที่">
-      <i data-lucide="ruler" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2m-5-1 2-2m-5-1 2-2m7 11 2-2"/></svg>
     </button>
     <button onclick="toggleBaseMap()" class="map-fab" title="สลับแผนที่ (Esri / Google / ถนน)">
-      <i data-lucide="layers" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
     </button>
   </div>
 
@@ -152,18 +142,18 @@
   <!-- ปุ่มขวาล่าง -->
   <div class="fixed right-3 bottom-6 z-[800] flex flex-col gap-2.5">
     <button onclick="openAdminDesigner()" class="map-fab !bg-indigo-600 !text-white" title="ดีไซน์ฟอร์มและผังทดลอง (Admin)">
-      <i data-lucide="sliders" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
     </button>
     <button onclick="openDashboard()" class="map-fab !bg-emerald-600 !text-white" title="เปิดแดชบอร์ดสรุปผล">
-      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
     </button>
     <button onclick="openModal('settingsModal')" class="map-fab" title="ตั้งค่า Google Sheets">
-      <i data-lucide="settings" class="w-5 h-5"></i>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- BOTTOM SHEET: ข้อมูลแปลง + ปุ่มแบบฟอร์มที่แอดมินดีไซน์ไว้ -->
+  <!-- BOTTOM SHEET -->
   <!-- ===================================================================== -->
   <div id="bottomSheet" class="fixed inset-x-0 bottom-0 bg-white rounded-t-2xl max-h-[86vh] flex flex-col">
     <div onclick="closeBottomSheet()" class="w-full py-2.5 flex flex-col items-center justify-center cursor-pointer border-b border-slate-100">
@@ -172,7 +162,6 @@
     </div>
 
     <div class="p-4 overflow-y-auto space-y-4 pb-8">
-      <!-- ข้อมูลแปลง -->
       <div>
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-base font-bold text-sky-600">ข้อมูลแปลง</h2>
@@ -189,17 +178,15 @@
         </div>
       </div>
 
-      <!-- ปุ่มจัดการผังทดลองเฉพาะแปลงนี้ + ดูประวัติ -->
       <div class="grid grid-cols-2 gap-2">
-        <button onclick="openPlotLayoutModal()" class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5">
-          <i data-lucide="grid" class="w-4 h-4"></i> ตั้งค่าซ้ำ/ทรีตเมนต์แปลงนี้
+        <button onclick="openPlotLayoutModal()" class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold rounded-xl text-xs">
+          ตั้งค่าซ้ำ/ทรีตเมนต์แปลงนี้
         </button>
-        <button onclick="openHistoryModal()" class="py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl shadow-sm text-xs flex items-center justify-center gap-1.5">
-          <i data-lucide="history" class="w-4 h-4"></i> ประวัติบันทึก (<span id="plotActivityCount">0</span>)
+        <button onclick="openHistoryModal()" class="py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl shadow-sm text-xs">
+          ประวัติบันทึก (<span id="plotActivityCount">0</span>)
         </button>
       </div>
 
-      <!-- ปุ่มแบบฟอร์มเก็บข้อมูล (สร้างอัตโนมัติตามที่แอดมินดีไซน์) -->
       <div>
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-sm font-bold text-slate-800">เลือกแบบฟอร์มเก็บข้อมูล</h3>
@@ -211,22 +198,19 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 1: หน้าจอเก็บข้อมูลภาคสนามแบบ Dynamic (รองรับ Rep x Treatment x ตัวอย่าง) -->
+  <!-- MODAL 1: หน้าจอเก็บข้อมูลภาคสนาม (Dynamic Collector) -->
   <!-- ===================================================================== -->
   <div id="collectorModal" class="fixed inset-0 z-[1100] bg-black/75 hidden items-center justify-center p-2 sm:p-4">
     <div class="bg-white rounded-2xl w-full max-w-xl max-h-[95vh] flex flex-col shadow-2xl overflow-hidden">
-      <!-- Header -->
       <div id="colHeaderBg" class="bg-sky-600 text-white px-4 py-3 flex items-center justify-between shrink-0">
         <div>
           <h3 id="colFormTitle" class="font-bold text-sm sm:text-base">ชื่อแบบฟอร์ม</h3>
           <p class="text-[11px] text-white/85">แปลง: <span id="colPlotId" class="font-semibold"></span> | <span id="colFarmer"></span></p>
         </div>
-        <button onclick="closeModal('collectorModal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
+        <button onclick="closeModal('collectorModal')" class="text-white/80 hover:text-white text-lg font-bold">✕</button>
       </div>
 
-      <!-- Body -->
       <div class="p-3.5 overflow-y-auto space-y-3 text-xs flex-1">
-        <!-- แถบเลือกวันที่และจับพิกัดแปลงย่อย -->
         <div class="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
           <div>
             <label class="block text-slate-500 text-[11px] font-semibold">วันที่เก็บข้อมูล *</label>
@@ -241,7 +225,6 @@
           </div>
         </div>
 
-        <!-- ส่วนเลือก ซ้ำ (Replication) -->
         <div id="repSelectorBox">
           <div class="flex items-center justify-between mb-1">
             <span class="font-bold text-slate-700">1. เลือกซ้ำ (Replication):</span>
@@ -250,7 +233,6 @@
           <div id="repTabsContainer" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- ส่วนเลือก ทรีตเมนต์ / พันธุ์ (Treatment / Variety) -->
         <div id="trtSelectorBox">
           <div class="flex items-center justify-between mb-1">
             <span class="font-bold text-slate-700">2. เลือกทรีตเมนต์ / พันธุ์ (Treatment):</span>
@@ -259,13 +241,11 @@
           <div id="trtTabsContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
         </div>
 
-        <!-- ส่วนสลับจุดสุ่ม (ถ้าฟอร์มตั้งค่าไว้มากกว่า 1 จุด) -->
         <div id="subPointBox" class="hidden">
           <span class="block font-bold text-slate-700 mb-1">3. เลือกจุดสุ่มในแปลงย่อย:</span>
           <div id="subPointTabs" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- ตาราง / ช่องกรอกข้อมูลที่แอดมินดีไซน์ไว้ -->
         <div class="border border-slate-200 rounded-xl overflow-hidden">
           <div class="bg-slate-100 px-3 py-2 flex items-center justify-between border-b border-slate-200">
             <span class="font-bold text-slate-700" id="activeSubplotBanner">กำลังบันทึก: ซ้ำ 1 - T1</span>
@@ -273,20 +253,18 @@
           </div>
           <div class="overflow-x-auto max-h-64">
             <table class="w-full text-center border-collapse">
-              <thead class="bg-slate-50 text-slate-600 text-[11px] sticky top-0 shadow-2xs" id="dynamicTableHead"></thead>
+              <thead class="bg-slate-50 text-slate-600 text-[11px] sticky top-0" id="dynamicTableHead"></thead>
               <tbody id="dynamicTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
             </table>
           </div>
         </div>
 
-        <!-- หมายเหตุประจำแปลงย่อย -->
         <div>
           <label class="block text-slate-600 font-semibold mb-1">หมายเหตุของซ้ำ/ทรีตเมนต์นี้</label>
           <input type="text" id="colNote" oninput="saveDraftCell('__note__', 0, this.value)" placeholder="ระบุหมายเหตุเพิ่มเติม..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800" />
         </div>
       </div>
 
-      <!-- Footer -->
       <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2 shrink-0">
         <button onclick="closeModal('collectorModal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium text-sm">ปิด</button>
         <button onclick="submitCollectorData()" class="flex-[2] py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow">บันทึกข้อมูลชุดนี้ลงเครื่อง</button>
@@ -295,7 +273,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 2: ตั้งค่าผังทดลองรายแปลง (Plot Layout: จำนวนซ้ำ + รายการทรีตเมนต์/พันธุ์) -->
+  <!-- MODAL 2: ตั้งค่าผังทดลองรายแปลง -->
   <!-- ===================================================================== -->
   <div id="plotLayoutModal" class="fixed inset-0 z-[1150] bg-black/70 hidden items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
@@ -304,14 +282,10 @@
           <h3 class="font-bold text-base">ตั้งค่าผังทดลองประจำแปลง</h3>
           <p class="text-[11px] text-indigo-100">รหัสแปลง: <span id="pl_plot_id" class="font-bold"></span></p>
         </div>
-        <button onclick="closeModal('plotLayoutModal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
+        <button onclick="closeModal('plotLayoutModal')" class="text-white/80 text-lg font-bold">✕</button>
       </div>
 
       <div class="p-4 overflow-y-auto space-y-3.5 text-xs flex-1">
-        <div class="bg-indigo-50 p-3 rounded-xl border border-indigo-100 text-indigo-900">
-          กำหนดโครงสร้างการทดลองเฉพาะแปลงนี้ เช่น แปลงทดสอบพันธุ์ 4 ซ้ำ 5 พันธุ์ หรือแปลงเกษตรกรทั่วไป 1 ซ้ำ 1 พันธุ์
-        </div>
-
         <div>
           <label class="block text-slate-700 font-bold mb-1">รูปแบบแปลง:</label>
           <select id="pl_mode" onchange="onPlotModeChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold">
@@ -329,7 +303,6 @@
           <div>
             <label class="block text-slate-700 font-bold mb-1">รายชื่อทรีตเมนต์ หรือ พันธุ์ (บรรทัดละ 1 รายการ):</label>
             <textarea id="pl_treatments" rows="5" placeholder="T1: Control&#10;T2: ปุ๋ยสูตร A&#10;T3: ปุ๋ยสูตร B&#10;T4: ปุ๋ยสูตร C" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-medium"></textarea>
-            <p class="text-[11px] text-slate-400 mt-1">* ขึ้นบรรทัดใหม่เพื่อเพิ่มทรีตเมนต์หรือชื่อพันธุ์ได้ไม่จำกัด</p>
           </div>
         </div>
 
@@ -347,44 +320,35 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 3: ADMIN FORM DESIGNER (แอดมินสร้าง/แก้ไขแบบฟอร์มเก็บข้อมูลเอง) -->
+  <!-- MODAL 3: ADMIN FORM DESIGNER -->
   <!-- ===================================================================== -->
   <div id="adminDesignerModal" class="fixed inset-0 z-[1250] bg-slate-100 hidden flex-col overflow-hidden">
     <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
-      <div class="flex items-center gap-2">
-        <i data-lucide="sliders" class="w-5 h-5 text-indigo-400"></i>
-        <div>
-          <h2 class="font-bold text-sm sm:text-base leading-tight">Admin Form Designer</h2>
-          <p class="text-[11px] text-slate-400">ออกแบบหัวข้อการเก็บข้อมูล จำนวนจุดสุ่ม และจำนวนต้นตัวอย่างได้เอง</p>
-        </div>
+      <div>
+        <h2 class="font-bold text-sm sm:text-base leading-tight">Admin Form Designer</h2>
+        <p class="text-[11px] text-slate-400">ออกแบบหัวข้อการเก็บข้อมูล จำนวนจุดสุ่ม และจำนวนต้นตัวอย่างได้เอง</p>
       </div>
       <button onclick="closeAdminDesigner()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700">เสร็จสิ้น</button>
     </div>
 
     <div class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-4xl mx-auto w-full space-y-4 pb-12 text-xs">
-      <!-- แถบแชร์การตั้งค่าให้ทีมงาน -->
       <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="font-bold text-slate-800">แชร์โครงสร้างฟอร์ม & ผังทดลองให้ทีมงาน</div>
           <div class="text-[11px] text-slate-500">ส่งออกไฟล์ตั้งค่า (.json) เพื่อให้เครื่องอื่นนำเข้าและใช้ฟอร์มเดียวกันทันที</div>
         </div>
         <div class="flex gap-2">
-          <button onclick="exportAdminConfig()" class="bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออกตั้งค่า
-          </button>
-          <label class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1 cursor-pointer">
-            <i data-lucide="upload" class="w-3.5 h-3.5"></i> นำเข้าตั้งค่า
+          <button onclick="exportAdminConfig()" class="bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold">ส่งออกตั้งค่า</button>
+          <label class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-semibold cursor-pointer">
+            นำเข้าตั้งค่า
             <input type="file" accept=".json" onchange="importAdminConfig(event)" class="hidden" />
           </label>
         </div>
       </div>
 
-      <!-- รายการแบบฟอร์มที่มีอยู่ + ปุ่มสร้างใหม่ -->
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-slate-800 text-sm">รายการแบบฟอร์มทั้งหมด (<span id="adminFormCount">0</span>)</h3>
-        <button onclick="openFormEditor(null)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl font-bold flex items-center gap-1 shadow-sm">
-          <i data-lucide="plus" class="w-4 h-4"></i> สร้างแบบฟอร์มใหม่
-        </button>
+        <button onclick="openFormEditor(null)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl font-bold shadow-sm">+ สร้างแบบฟอร์มใหม่</button>
       </div>
 
       <div id="adminFormsList" class="space-y-3"></div>
@@ -392,13 +356,13 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 4: ตัวแก้ไขแบบฟอร์ม (เพิ่ม/ลบคอลัมน์ในฟอร์ม) -->
+  <!-- MODAL 4: ตัวแก้ไขแบบฟอร์ม -->
   <!-- ===================================================================== -->
   <div id="formEditorModal" class="fixed inset-0 z-[1300] bg-black/75 hidden items-center justify-center p-2 sm:p-4">
     <div class="bg-white rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between">
         <h3 class="font-bold text-base" id="fe_title">สร้าง / แก้ไขแบบฟอร์ม</h3>
-        <button onclick="closeModal('formEditorModal')" class="text-white/80"><i data-lucide="x" class="w-6 h-6"></i></button>
+        <button onclick="closeModal('formEditorModal')" class="text-white/80 text-lg font-bold">✕</button>
       </div>
 
       <div class="p-4 overflow-y-auto space-y-3.5 text-xs flex-1">
@@ -406,16 +370,16 @@
         <div class="grid grid-cols-3 gap-2">
           <div class="col-span-2">
             <label class="block text-slate-700 font-bold mb-1">ชื่อแบบฟอร์ม *</label>
-            <input type="text" id="fe_name" placeholder="เช่น บันทึกการเจริญเติบโต, วัด Brix, โรคแมลง" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold" />
+            <input type="text" id="fe_name" placeholder="เช่น บันทึกการเจริญเติบโต, วัด Brix" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold" />
           </div>
           <div>
             <label class="block text-slate-700 font-bold mb-1">สีปุ่ม</label>
             <select id="fe_color" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-slate-800 font-medium">
-              <option value="sky">สีฟ้า (Sky)</option>
-              <option value="emerald">สีเขียว (Emerald)</option>
-              <option value="amber">สีส้ม (Amber)</option>
-              <option value="rose">สีแดง (Rose)</option>
-              <option value="indigo">สีม่วง (Indigo)</option>
+              <option value="sky">สีฟ้า</option>
+              <option value="emerald">สีเขียว</option>
+              <option value="amber">สีส้ม</option>
+              <option value="rose">สีแดง</option>
+              <option value="indigo">สีม่วง</option>
             </select>
           </div>
         </div>
@@ -424,22 +388,17 @@
           <div>
             <label class="block text-slate-700 font-bold mb-1">จำนวนจุดสุ่มต่อทรีตเมนต์:</label>
             <input type="number" id="fe_points" min="1" max="20" value="1" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 font-bold" />
-            <span class="text-[10px] text-slate-400">ใส่ 1 หากเก็บภาพรวมแปลงย่อย</span>
           </div>
           <div>
             <label class="block text-slate-700 font-bold mb-1">จำนวนตัวอย่าง (ต้น) ต่อจุด:</label>
             <input type="number" id="fe_samples" min="1" max="50" value="10" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 font-bold" />
-            <span class="text-[10px] text-slate-400">เช่น 5 ต้น, 10 ต้น หรือ 1 แถว</span>
           </div>
         </div>
 
-        <!-- จัดการคอลัมน์ / ตัวแปรที่ต้องการเก็บ -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <label class="font-bold text-slate-700">หัวข้อข้อมูลที่ต้องการเก็บ (Columns):</label>
-            <button type="button" onclick="addFieldRow()" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มหัวข้อ
-            </button>
+            <button type="button" onclick="addFieldRow()" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-semibold">+ เพิ่มหัวข้อ</button>
           </div>
           <div id="fe_fields_container" class="space-y-2"></div>
         </div>
@@ -453,34 +412,29 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 5: DASHBOARD สรุปผลและเปรียบเทียบรายทรีตเมนต์ -->
+  <!-- MODAL 5: DASHBOARD สรุปผลและเปรียบเทียบทรีตเมนต์ -->
   <!-- ===================================================================== -->
   <div id="dashboardModal" class="fixed inset-0 z-[1200] bg-slate-100 hidden flex-col overflow-hidden">
     <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
-      <div class="flex items-center gap-2.5">
-        <i data-lucide="layout-dashboard" class="w-5 h-5 text-emerald-400"></i>
-        <div>
-          <h2 class="font-bold text-sm sm:text-base leading-tight">แดชบอร์ดสรุปผลและเปรียบเทียบทรีตเมนต์</h2>
-          <p class="text-[11px] text-slate-400">วิเคราะห์ข้อมูลจากหน่วยความจำเครื่อง</p>
-        </div>
+      <div>
+        <h2 class="font-bold text-sm sm:text-base leading-tight">แดชบอร์ดสรุปผลและเปรียบเทียบทรีตเมนต์</h2>
+        <p class="text-[11px] text-slate-400">วิเคราะห์ข้อมูลจากหน่วยความจำเครื่อง</p>
       </div>
       <button onclick="closeDashboard()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700">กลับหน้าแผนที่</button>
     </div>
 
     <div class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-6xl mx-auto w-full pb-12 text-xs">
-      <!-- ตัวเลือกแบบฟอร์มที่ต้องการดูสรุป + Export CSV -->
       <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="font-bold text-slate-700">เลือกแบบฟอร์ม:</span>
-          <select id="dashFormSelect" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-slate-800"></select>
+          <select id="dashFormSelect" onchange="onDashFormChange()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-slate-800"></select>
           <select id="dashMetricSelect" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-sky-700"></select>
         </div>
-        <button onclick="exportSelectedFormCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 shadow-sm">
-          <i data-lucide="download" class="w-4 h-4"></i> ดาวน์โหลด CSV ฟอร์มนี้ (พร้อมวิเคราะห์สถิติ)
+        <button onclick="exportSelectedFormCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl font-bold shadow-sm">
+          ดาวน์โหลด CSV ฟอร์มนี้
         </button>
       </div>
 
-      <!-- KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
           <div class="text-slate-500">จำนวนแปลงทั้งหมด</div>
@@ -500,14 +454,13 @@
         </div>
       </div>
 
-      <!-- กราฟเปรียบเทียบค่าเฉลี่ยแยกตามทรีตเมนต์ / พันธุ์ -->
+      <!-- กราฟเปรียบเทียบค่าเฉลี่ยแยกตามทรีตเมนต์ (ใช้ HTML/CSS Bar Chart ในตัว ไม่พึ่ง Chart.js ภายนอกก็แสดงผลได้ 100%) -->
       <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
         <h3 class="font-bold text-slate-800 text-sm mb-1">กราฟเปรียบเทียบค่าเฉลี่ยแยกตาม ทรีตเมนต์ / พันธุ์</h3>
         <p class="text-[11px] text-slate-400 mb-3">คำนวณค่าเฉลี่ยรวมทุกซ้ำ (Replications) ของแต่ละทรีตเมนต์</p>
-        <div class="h-64 relative"><canvas id="trtCompareChart"></canvas></div>
+        <div id="nativeBarChart" class="space-y-3"></div>
       </div>
 
-      <!-- ตารางสรุปรายทรีตเมนต์ -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-3.5 border-b border-slate-100 font-bold text-slate-800 text-sm">ตารางสรุปข้อมูลล่าสุดแยกตามแปลงและทรีตเมนต์</div>
         <div class="overflow-x-auto">
@@ -530,13 +483,13 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODALS อื่นๆ (Import QGIS / ประวัติ / ตั้งค่า Google Sheets) -->
+  <!-- MODALS อื่นๆ -->
   <!-- ===================================================================== -->
   <div id="importModal" class="fixed inset-0 z-[1100] bg-black/60 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b pb-2.5">
         <h3 class="font-bold text-slate-800 text-base">นำเข้าข้อมูลแปลงจาก QGIS</h3>
-        <button onclick="closeModal('importModal')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button onclick="closeModal('importModal')" class="text-slate-400 font-bold">✕</button>
       </div>
       <div class="text-xs text-slate-600 space-y-1.5 bg-sky-50 p-3 rounded-xl border border-sky-100">
         <p class="font-semibold text-sky-800">ขั้นตอน Export จาก QGIS:</p>
@@ -556,7 +509,7 @@
     <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[82vh] flex flex-col">
       <div class="flex items-center justify-between border-b pb-2.5">
         <h3 class="font-bold text-slate-800 text-base">ประวัติบันทึกแปลง <span id="histPlotId" class="text-sky-600"></span></h3>
-        <button onclick="closeModal('historyModal')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button onclick="closeModal('historyModal')" class="text-slate-400 font-bold">✕</button>
       </div>
       <div id="historyList" class="overflow-y-auto space-y-2.5 flex-1 text-xs"></div>
       <button onclick="closeModal('historyModal')" class="w-full py-2.5 bg-slate-800 text-white rounded-xl text-sm font-medium">ปิด</button>
@@ -567,7 +520,7 @@
     <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b pb-2.5">
         <h3 class="font-bold text-slate-800 text-base">ตั้งค่า Google Sheets Sync</h3>
-        <button onclick="closeModal('settingsModal')" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 font-bold">✕</button>
       </div>
       <div class="space-y-2 text-xs">
         <label class="block text-slate-600 font-medium">Google Apps Script Web App URL:</label>
@@ -577,11 +530,10 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <!-- โหลด Leaflet JS จากโฟลเดอร์ ./libs/ ใน Repository ตัวเองก่อน หากไม่มีให้ดึงจาก cdnjs -->
+  <script src="./libs/leaflet.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';"></script>
+
   <script>
-    // =========================================================================
-    // 1. ข้อมูลเริ่มต้น (Default Forms & Sample GeoJSON)
-    // =========================================================================
     const DEFAULT_FORMS = [
       {
         id: 'form_growth',
@@ -636,37 +588,58 @@
       ]
     };
 
-    // =========================================================================
-    // 2. ตัวแปรสถานะระบบ
-    // =========================================================================
     let map, baseLayers = [], currentBaseIdx = 0, geojsonLayer, userMarker;
     let currentGeojson = null;
     let selectedFeature = null;
     let layersByPlotId = {};
 
-    // ข้อมูลที่เก็บใน LocalStorage
     let formDefinitions = [];
-    let plotLayouts = {}; // เก็บผังทดลองรายแปลง { [plotId]: { mode: 'trial'|'single', reps: 4, treatments: ['T1','T2'] } }
-    let trialRecords = [];  // เก็บข้อมูลทั้งหมด
+    let plotLayouts = {};
+    let trialRecords = [];
 
-    // ตัวแปรหน้าจอ Collector
     let activeFormDef = null;
     let activeLayout = null;
     let curRep = 1;
     let curTrtIdx = 0;
     let curSubPt = 1;
-    let draftSubplotCache = {}; // เก็บค่าชั่วคราวของแต่ละ Rep-Trt-SubPt
+    let draftSubplotCache = {};
 
     let isMeasureMode = false;
     let measurePoints = [];
     let measureLayerGroup = null;
-    let trtChartInstance = null;
 
-    // =========================================================================
-    // 3. เริ่มต้นระบบ
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      if (window.lucide) lucide.createIcons();
+    // ฟังก์ชันคำนวณระยะทางและพื้นที่แบบ Pure JS (ไม่ต้องพึ่ง Turf.js ภายนอก)
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcRingAreaRai(coordsLngLat) {
+      if (!coordsLngLat || coordsLngLat.length < 3) return 0;
+      const R = 6378137;
+      let area = 0;
+      for (let i = 0; i < coordsLngLat.length; i++) {
+        const [x1, y1] = coordsLngLat[i];
+        const [x2, y2] = coordsLngLat[(i + 1) % coordsLngLat.length];
+        area += (x2 - x1) * Math.PI / 180 * (2 + Math.sin(y1 * Math.PI / 180) + Math.sin(y2 * Math.PI / 180));
+      }
+      return Math.abs(area * R * R / 2) / 1600;
+    }
+
+    function getFeatureAreaRai(feature) {
+      try {
+        const geom = feature.geometry;
+        if (geom.type === 'Polygon') return calcRingAreaRai(geom.coordinates[0]);
+        if (geom.type === 'MultiPolygon') return geom.coordinates.reduce((sum, poly) => sum + calcRingAreaRai(poly[0]), 0);
+      } catch (e) {}
+      return 0;
+    }
+
+    window.addEventListener('load', () => {
       initMap();
       loadAllStorage();
       updateNetworkStatus();
@@ -679,7 +652,15 @@
     });
 
     function initMap() {
-      if (typeof L === 'undefined') return;
+      if (typeof L === 'undefined') {
+        document.getElementById('map').innerHTML = `
+          <div class="flex flex-col items-center justify-center h-full text-white p-6 text-center space-y-3">
+            <div class="text-amber-400 font-bold text-base">ยังโหลดไลบรารีแผนที่ (leaflet.min.js) ไม่สำเร็จ</div>
+            <p class="text-xs text-slate-300 max-w-md">ระบบเครือข่ายของคุณบล็อกเว็บภายนอก กรุณาอัปโหลดไฟล์ <b>leaflet.min.js</b> และ <b>leaflet.min.css</b> ไว้ในโฟลเดอร์ <b>libs/</b> บน GitHub ของคุณตามคู่มือครับ</p>
+          </div>`;
+        return;
+      }
+
       map = L.map('map', { zoomControl: false, attributionControl: false }).setView([13.8408, 102.1262], 16);
       const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
       const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 });
@@ -714,9 +695,6 @@
       updatePendingBadge();
     }
 
-    // =========================================================================
-    // 4. แผนที่และการเลือกแปลง
-    // =========================================================================
     function populateFilters() {
       const years = new Set(), zones = new Set();
       (currentGeojson.features || []).forEach(f => {
@@ -779,7 +757,6 @@
 
     function getPlotLayout(plotId, props) {
       if (plotLayouts[plotId]) return plotLayouts[plotId];
-      // ค่าเริ่มต้นหากยังไม่เคยตั้งค่าแปลงนี้ (1 ซ้ำ 1 พันธุ์)
       const defaultTrt = props?.variety || props?.พันธุ์อ้อย || 'แปลงทั่วไป (1 พันธุ์)';
       return { mode: 'single', reps: 1, treatments: [defaultTrt] };
     }
@@ -787,7 +764,7 @@
     function selectPlot(feature, layer) {
       selectedFeature = feature;
       const p = feature.properties || {};
-      const areaRai = p.area_rai || p.พื้นที่ || (typeof turf !== 'undefined' ? (turf.area(feature) / 1600).toFixed(2) : '0.00');
+      const areaRai = p.area_rai || p.พื้นที่ || getFeatureAreaRai(feature).toFixed(2);
       const plotId = String(p.plot_id || p.รหัสแปลง || '-');
       const layout = getPlotLayout(plotId, p);
 
@@ -822,19 +799,14 @@
       container.innerHTML = formDefinitions.map(f => {
         const bg = colorMap[f.color] || colorMap.sky;
         return `<button onclick="openCollector('${f.id}')" class="${bg} active:scale-[0.98] text-white rounded-xl p-3.5 flex flex-col items-center justify-center gap-1 shadow-sm text-center">
-          <i data-lucide="clipboard-edit" class="w-7 h-7"></i>
           <span class="text-sm font-semibold leading-tight">${f.name}</span>
           <span class="text-[10px] bg-black/20 px-2 py-0.5 rounded-full">${f.points} จุด × ${f.samples} ตัวอย่าง</span>
         </button>`;
       }).join('');
-      if (window.lucide) lucide.createIcons();
     }
 
     function closeBottomSheet() { document.getElementById('bottomSheet').classList.remove('open'); }
 
-    // =========================================================================
-    // 5. ตั้งค่าผังทดลองรายแปลง (Plot Layout Modal)
-    // =========================================================================
     function openPlotLayoutModal() {
       if (!selectedFeature) return;
       const p = selectedFeature.properties || {};
@@ -845,12 +817,8 @@
       document.getElementById('pl_mode').value = layout.mode;
       document.getElementById('pl_reps').value = layout.reps || 4;
       document.getElementById('pl_treatments').value = layout.mode === 'trial'
-        ? layout.treatments.join('
-')
-        : 'T1: Control
-T2: ทรีตเมนต์ 2
-T3: ทรีตเมนต์ 3
-T4: ทรีตเมนต์ 4';
+        ? layout.treatments.join('\n')
+        : 'T1: Control\nT2: ทรีตเมนต์ 2\nT3: ทรีตเมนต์ 3\nT4: ทรีตเมนต์ 4';
       document.getElementById('pl_single_name').value = layout.treatments[0] || p.variety || 'แปลงทั่วไป';
 
       onPlotModeChange();
@@ -874,8 +842,7 @@ T4: ทรีตเมนต์ 4';
       if (mode === 'trial') {
         reps = Math.max(1, parseInt(document.getElementById('pl_reps').value) || 1);
         treatments = document.getElementById('pl_treatments').value
-          .split('
-')
+          .split('\n')
           .map(s => s.trim())
           .filter(s => s !== '');
         if (treatments.length === 0) return alert('กรุณาระบุชื่อทรีตเมนต์หรือพันธุ์อย่างน้อย 1 รายการ');
@@ -896,9 +863,6 @@ T4: ทรีตเมนต์ 4';
       alert('บันทึกโครงสร้างผังทดลองของแปลงนี้เรียบร้อยแล้ว');
     }
 
-    // =========================================================================
-    // 6. หน้าจอเก็บข้อมูลภาคสนาม (Dynamic Collector: Rep x Treatment x Point x Sample)
-    // =========================================================================
     function openCollector(formId) {
       if (!selectedFeature) return;
       activeFormDef = formDefinitions.find(f => f.id === formId);
@@ -943,7 +907,6 @@ T4: ทรีตเมนต์ 4';
     }
 
     function renderCollectorSelectors() {
-      // 1. ปุ่มซ้ำ (Rep)
       const repBox = document.getElementById('repSelectorBox');
       if (activeLayout.reps <= 1 && activeLayout.mode === 'single') {
         repBox.classList.add('hidden');
@@ -955,26 +918,24 @@ T4: ทรีตเมนต์ 4';
         for (let r = 1; r <= activeLayout.reps; r++) {
           const isAct = r === curRep;
           repHtml += `<button type="button" onclick="switchCollectorSlot(${r}, ${curTrtIdx}, 1)"
-            class="px-3.5 py-1.5 rounded-lg font-bold border text-xs transition ${isAct ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white text-slate-600 border-slate-300'}">
+            class="px-3.5 py-1.5 rounded-lg font-bold border text-xs transition ${isAct ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300'}">
             ซ้ำที่ ${r}
           </button>`;
         }
         repContainer.innerHTML = repHtml;
       }
 
-      // 2. ปุ่มทรีตเมนต์ / พันธุ์ (Treatment)
       const trtContainer = document.getElementById('trtTabsContainer');
       let doneInRep = 0;
       trtContainer.innerHTML = activeLayout.treatments.map((trtName, idx) => {
         const isAct = idx === curTrtIdx;
-        // เช็กว่ามีข้อมูลใน cache หรือเคยบันทึกแล้วหรือยัง
         const k = getCacheKey(curRep, idx, 1);
         const hasDraft = draftSubplotCache[k] && draftSubplotCache[k].rows.some(r => Object.values(r).some(v => v !== '' && v !== undefined));
         if (hasDraft) doneInRep++;
 
         return `<button type="button" onclick="switchCollectorSlot(${curRep}, ${idx}, 1)"
           class="p-2 rounded-xl border text-left text-xs font-semibold truncate transition ${
-            isAct ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' :
+            isAct ? 'bg-indigo-600 text-white border-indigo-600' :
             hasDraft ? 'bg-emerald-50 text-emerald-800 border-emerald-400' : 'bg-white text-slate-700 border-slate-300'
           }">
           ${trtName}
@@ -982,7 +943,6 @@ T4: ทรีตเมนต์ 4';
       }).join('');
       document.getElementById('trtProgressLabel').textContent = `กรอกแล้ว ${doneInRep}/${activeLayout.treatments.length}`;
 
-      // 3. ปุ่มจุดสุ่มย่อย (Sub-points)
       const subBox = document.getElementById('subPointBox');
       if (activeFormDef.points <= 1) {
         subBox.classList.add('hidden');
@@ -1021,14 +981,12 @@ T4: ทรีตเมนต์ 4';
       document.getElementById('colGps').value = slotData.gps || '';
       document.getElementById('colNote').value = slotData.note || '';
 
-      // สร้างหัวตารางตาม Fields ที่แอดมินออกแบบ
       const thead = document.getElementById('dynamicTableHead');
       thead.innerHTML = `<tr>
         <th class="py-2 px-2 w-12 bg-slate-100">#</th>
         ${activeFormDef.fields.map(f => `<th class="py-2 px-2 min-w-[95px]">${f.label}</th>`).join('')}
       </tr>`;
 
-      // สร้างแถวกรอกข้อมูลตามจำนวนตัวอย่าง
       const tbody = document.getElementById('dynamicTableBody');
       tbody.innerHTML = slotData.rows.map((rowObj, rIdx) => {
         const cells = activeFormDef.fields.map(f => {
@@ -1064,11 +1022,8 @@ T4: ทรีตเมนต์ 4';
     function saveDraftCell(fieldKey, rowIdx, val) {
       const key = getCacheKey(curRep, curTrtIdx, curSubPt);
       const slotData = ensureSubplotCache(key);
-      if (fieldKey === '__note__') {
-        slotData.note = val;
-      } else {
-        slotData.rows[rowIdx][fieldKey] = val;
-      }
+      if (fieldKey === '__note__') slotData.note = val;
+      else slotData.rows[rowIdx][fieldKey] = val;
     }
 
     function captureCollectorGps() {
@@ -1093,14 +1048,12 @@ T4: ทรีตเมนต์ 4';
 
       let savedSlotsCount = 0;
 
-      // วนลูปเก็บทุก Rep - Treatment - SubPoint ที่มีการกรอกข้อมูลในรอบนี้
       Object.entries(draftSubplotCache).forEach(([slotKey, slotVal]) => {
         const filledRows = slotVal.rows
           .map((r, idx) => ({ sample_no: idx + 1, ...r }))
           .filter(r => activeFormDef.fields.some(f => r[f.key] !== undefined && r[f.key] !== ''));
 
         if (filledRows.length > 0) {
-          // แยกเลข Rep, TrtIdx, SubPt จาก key (R1_T0_P1)
           const match = slotKey.match(/R(\d+)_T(\d+)_P(\d+)/);
           const repNum = match ? Number(match[1]) : 1;
           const trtIdx = match ? Number(match[2]) : 0;
@@ -1139,9 +1092,6 @@ T4: ทรีตเมนต์ 4';
       if (navigator.onLine) syncPendingData();
     }
 
-    // =========================================================================
-    // 7. ADMIN FORM DESIGNER (สร้าง/แก้ไขแบบฟอร์มและแชร์ Config)
-    // =========================================================================
     function openAdminDesigner() {
       renderAdminFormsList();
       const el = document.getElementById('adminDesignerModal');
@@ -1213,18 +1163,15 @@ T4: ทรีตเมนต์ 4';
           <select onchange="toggleFieldOptionsInput(this)" class="fld-type bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 font-medium">
             <option value="number" ${fld.type === 'number' ? 'selected' : ''}>ตัวเลข</option>
             <option value="text" ${fld.type === 'text' ? 'selected' : ''}>ข้อความ</option>
-            <option value="select" ${fld.type === 'select' ? 'selected' : ''}>ตัวเลือก (Dropdown)</option>
+            <option value="select" ${fld.type === 'select' ? 'selected' : ''}>ตัวเลือก</option>
           </select>
-          <button type="button" onclick="this.closest('.field-row-item').remove()" class="text-rose-500 p-1 hover:bg-rose-50 rounded">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
+          <button type="button" onclick="this.closest('.field-row-item').remove()" class="text-rose-500 px-2 py-1 font-bold">✕</button>
         </div>
         <div class="fld-opt-box ${fld.type === 'select' ? '' : 'hidden'}">
           <input type="text" class="fld-options w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px]" placeholder="พิมพ์ตัวเลือกคั่นด้วยลูกน้ำ เช่น ปกติ, น้อย, ปานกลาง, รุนแรง" value="${fld.options || ''}" />
         </div>
       `;
       container.appendChild(div);
-      if (window.lucide) lucide.createIcons();
     }
 
     function toggleFieldOptionsInput(sel) {
@@ -1271,11 +1218,7 @@ T4: ทรีตเมนต์ 4';
     }
 
     function exportAdminConfig() {
-      const config = {
-        exported_at: new Date().toISOString(),
-        formDefinitions,
-        plotLayouts
-      };
+      const config = { exported_at: new Date().toISOString(), formDefinitions, plotLayouts };
       const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1300,16 +1243,11 @@ T4: ทรีตเมนต์ 4';
           }
           renderAdminFormsList();
           alert('นำเข้าการตั้งค่าฟอร์มและผังทดลองสำเร็จแล้ว!');
-        } catch (err) {
-          alert('ไฟล์ตั้งค่าไม่ถูกต้อง: ' + err.message);
-        }
+        } catch (err) { alert('ไฟล์ตั้งค่าไม่ถูกต้อง: ' + err.message); }
       };
       reader.readAsText(file);
     }
 
-    // =========================================================================
-    // 8. DASHBOARD & EXPORT CSV (รองรับ ANOVA / สถิติ)
-    // =========================================================================
     function openDashboard() {
       const fSel = document.getElementById('dashFormSelect');
       fSel.innerHTML = formDefinitions.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
@@ -1340,9 +1278,6 @@ T4: ทรีตเมนต์ 4';
       refreshDashboard();
     }
 
-    // ผูก event เปลี่ยนฟอร์มใน Dashboard
-    document.getElementById('dashFormSelect')?.addEventListener('change', onDashFormChange);
-
     function refreshDashboard() {
       const formId = document.getElementById('dashFormSelect').value;
       const metricKey = document.getElementById('dashMetricSelect').value;
@@ -1352,7 +1287,6 @@ T4: ทรีตเมนต์ 4';
       document.getElementById('kpiRecords').textContent = recs.length;
       document.getElementById('kpiPending').textContent = trialRecords.filter(r => !r.synced).length;
 
-      // คำนวณค่าเฉลี่ยแยกตาม Treatment
       const trtGroups = {};
       let allNums = [];
 
@@ -1368,27 +1302,32 @@ T4: ทรีตเมนต์ 4';
       const overallMean = allNums.length > 0 ? (allNums.reduce((a, b) => a + b, 0) / allNums.length).toFixed(2) : '-';
       document.getElementById('kpiMeanVal').textContent = overallMean;
 
+      // วาดกราฟแท่งแนวนอนแบบ Native HTML/CSS (ไม่พึ่ง Chart.js ภายนอก)
+      const chartBox = document.getElementById('nativeBarChart');
       const labels = Object.keys(trtGroups);
-      const means = labels.map(k => (trtGroups[k].reduce((a, b) => a + b, 0) / trtGroups[k].length).toFixed(2));
-
-      if (typeof Chart !== 'undefined') {
-        if (trtChartInstance) trtChartInstance.destroy();
-        trtChartInstance = new Chart(document.getElementById('trtCompareChart'), {
-          type: 'bar',
-          data: {
-            labels: labels.length ? labels : ['ยังไม่มีข้อมูล'],
-            datasets: [{
-              label: 'ค่าเฉลี่ย',
-              data: means.length ? means : [0],
-              backgroundColor: '#4f46e5',
-              borderRadius: 6
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-        });
+      if (labels.length === 0) {
+        chartBox.innerHTML = '<div class="text-slate-400 text-center py-6">ยังไม่มีข้อมูลตัวเลขสำหรับสร้างกราฟเปรียบเทียบ</div>';
+      } else {
+        const means = labels.map(k => ({
+          name: k,
+          val: trtGroups[k].reduce((a, b) => a + b, 0) / trtGroups[k].length,
+          n: trtGroups[k].length
+        }));
+        const maxVal = Math.max(...means.map(m => m.val), 1);
+        chartBox.innerHTML = means.map(m => {
+          const pct = Math.min(100, (m.val / maxVal) * 100).toFixed(1);
+          return `<div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700">${m.name} <span class="text-slate-400 font-normal">(n=${m.n})</span></span>
+              <span class="font-bold text-indigo-700">${m.val.toFixed(2)}</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+              <div class="bg-indigo-600 h-3 rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
       }
 
-      // ตารางสรุปล่าสุด
       const tbody = document.getElementById('dashSummaryBody');
       tbody.innerHTML = recs.slice(0, 30).map(r => {
         const vals = (r.samples || []).map(s => parseFloat(s[metricKey])).filter(v => !isNaN(v));
@@ -1427,8 +1366,7 @@ T4: ทรีตเมนต์ 4';
         });
       });
 
-      const csv = '﻿' + [headers.join(','), ...rows].join('
-');
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1436,9 +1374,6 @@ T4: ทรีตเมนต์ 4';
       a.click();
     }
 
-    // =========================================================================
-    // 9. ประวัติ, ซิงก์ Google Sheets, และเครื่องมือแผนที่
-    // =========================================================================
     function openHistoryModal() {
       if (!selectedFeature) return;
       const plotId = String(selectedFeature.properties.plot_id || selectedFeature.properties.รหัสแปลง || '-');
@@ -1485,7 +1420,7 @@ T4: ทรีตเมนต์ 4';
           localStorage.setItem('offline_trial_records', JSON.stringify(trialRecords));
           updatePendingBadge();
         }
-      } catch (e) { console.log('รอสัญญาณอินเทอร์เน็ตเพื่อซิงก์'); }
+      } catch (e) {}
     }
 
     function handleGeojsonUpload(e) {
@@ -1548,12 +1483,14 @@ T4: ทรีตเมนต์ 4';
       measureLayerGroup.clearLayers();
       measurePoints.forEach(pt => L.circleMarker([pt[1], pt[0]], { radius: 5, color: '#f59e0b', fillColor: '#fff', fillOpacity: 1 }).addTo(measureLayerGroup));
       let dist = 0, area = 0;
-      if (measurePoints.length >= 2 && typeof turf !== 'undefined') {
-        dist = turf.length(turf.lineString(measurePoints), { units: 'meters' });
+      if (measurePoints.length >= 2) {
+        for (let i = 0; i < measurePoints.length - 1; i++) {
+          dist += haversineMeters(measurePoints[i][1], measurePoints[i][0], measurePoints[i+1][1], measurePoints[i+1][0]);
+        }
         L.polyline(measurePoints.map(p => [p[1], p[0]]), { color: '#f59e0b', weight: 3 }).addTo(measureLayerGroup);
       }
-      if (measurePoints.length >= 3 && typeof turf !== 'undefined') {
-        area = turf.area(turf.polygon([[...measurePoints, measurePoints[0]]])) / 1600;
+      if (measurePoints.length >= 3) {
+        area = calcRingAreaRai(measurePoints);
         L.polygon(measurePoints.map(p => [p[1], p[0]]), { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.25 }).addTo(measureLayerGroup);
       }
       document.getElementById('measureResult').textContent = `ระยะทาง: ${dist.toFixed(1)} ม. | พื้นที่: ${area.toFixed(2)} ไร่`;
