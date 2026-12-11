@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Field GIS & Dashboard - ระบบจัดการข้อมูลแปลงภาคสนาม</title>
+  <title>Field GIS Trial Designer v4.0 - ระบบจัดการแปลงทดลองภาคสนาม</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- เปลี่ยน CDN เป็น cdnjs และ jsDelivr ทั้งหมด เพื่อไม่ให้ถูกบล็อก -->
+  <!-- CDN: cdnjs & jsDelivr -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
@@ -53,7 +53,7 @@
   <!-- แถบสถานะด้านบนสุด -->
   <div class="fixed top-0 left-0 right-0 z-[900] bg-white/95 backdrop-blur-sm px-3 py-1.5 flex items-center justify-between border-b border-slate-200 shadow-sm">
     <div class="flex items-center gap-2">
-      <span class="font-bold text-slate-800 text-sm tracking-tight">Field-GIS v3.1</span>
+      <span class="font-bold text-slate-800 text-sm tracking-tight">Field-GIS v4.0</span>
       <span id="networkBadge" class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700 flex items-center gap-1">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ออนไลน์
       </span>
@@ -61,10 +61,13 @@
     <div class="flex items-center gap-1.5">
       <button onclick="syncPendingData()" id="syncBtn" class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm hidden">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-        <span>รอซิงก์ (<span id="pendingCount">0</span>)</span>
+        <span>ซิงก์ (<span id="pendingCount">0</span>)</span>
+      </button>
+      <button onclick="openAdminDesigner()" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm">
+        <i data-lucide="sliders" class="w-3.5 h-3.5"></i> ดีไซน์ฟอร์ม
       </button>
       <button onclick="openDashboard()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm">
-        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> แดชบอร์ด
+        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> สรุปผล
       </button>
       <button onclick="openModal('importModal')" class="text-xs bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 rounded-full font-medium flex items-center gap-1 shadow-sm">
         <i data-lucide="upload" class="w-3.5 h-3.5"></i> QGIS
@@ -148,6 +151,9 @@
 
   <!-- ปุ่มขวาล่าง -->
   <div class="fixed right-3 bottom-6 z-[800] flex flex-col gap-2.5">
+    <button onclick="openAdminDesigner()" class="map-fab !bg-indigo-600 !text-white" title="ดีไซน์ฟอร์มและผังทดลอง (Admin)">
+      <i data-lucide="sliders" class="w-5 h-5"></i>
+    </button>
     <button onclick="openDashboard()" class="map-fab !bg-emerald-600 !text-white" title="เปิดแดชบอร์ดสรุปผล">
       <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
     </button>
@@ -157,121 +163,366 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- FULLSCREEN DASHBOARD MODAL -->
+  <!-- BOTTOM SHEET: ข้อมูลแปลง + ปุ่มแบบฟอร์มที่แอดมินดีไซน์ไว้ -->
+  <!-- ===================================================================== -->
+  <div id="bottomSheet" class="fixed inset-x-0 bottom-0 bg-white rounded-t-2xl max-h-[86vh] flex flex-col">
+    <div onclick="closeBottomSheet()" class="w-full py-2.5 flex flex-col items-center justify-center cursor-pointer border-b border-slate-100">
+      <div class="w-10 h-1 bg-slate-300 rounded-full mb-1"></div>
+      <span class="text-[11px] text-slate-400">แตะเพื่อปิดหน้าต่าง</span>
+    </div>
+
+    <div class="p-4 overflow-y-auto space-y-4 pb-8">
+      <!-- ข้อมูลแปลง -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-base font-bold text-sky-600">ข้อมูลแปลง</h2>
+          <span id="d_trial_badge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-indigo-100 text-indigo-700">ผังทดลอง: มาตรฐาน</span>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-1 text-xs">
+          <div class="flex justify-between"><span class="text-slate-500">ปีการผลิต :</span> <span id="d_year" class="font-semibold text-slate-800">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">ประเภทพืช / พันธุ์เริ่มต้น :</span> <span id="d_type_var" class="font-semibold text-slate-800">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">รหัส / ชื่อเกษตรกร :</span> <span id="d_farmer" class="font-semibold text-slate-800">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">รหัสแปลง :</span> <span id="d_plot_id" class="font-bold text-sky-600">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">พื้นที่ :</span> <span id="d_area" class="font-semibold text-slate-800">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">เขต / ผู้รับผิดชอบ :</span> <span id="d_zone_staff" class="font-medium text-slate-800">-</span></div>
+        </div>
+      </div>
+
+      <!-- ปุ่มจัดการผังทดลองเฉพาะแปลงนี้ + ดูประวัติ -->
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="openPlotLayoutModal()" class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="grid" class="w-4 h-4"></i> ตั้งค่าซ้ำ/ทรีตเมนต์แปลงนี้
+        </button>
+        <button onclick="openHistoryModal()" class="py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl shadow-sm text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="history" class="w-4 h-4"></i> ประวัติบันทึก (<span id="plotActivityCount">0</span>)
+        </button>
+      </div>
+
+      <!-- ปุ่มแบบฟอร์มเก็บข้อมูล (สร้างอัตโนมัติตามที่แอดมินดีไซน์) -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-bold text-slate-800">เลือกแบบฟอร์มเก็บข้อมูล</h3>
+          <button onclick="openAdminDesigner()" class="text-[11px] text-indigo-600 underline font-medium">+ เพิ่ม/แก้ฟอร์ม</button>
+        </div>
+        <div id="dynamicFormButtons" class="grid grid-cols-2 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: หน้าจอเก็บข้อมูลภาคสนามแบบ Dynamic (รองรับ Rep x Treatment x ตัวอย่าง) -->
+  <!-- ===================================================================== -->
+  <div id="collectorModal" class="fixed inset-0 z-[1100] bg-black/75 hidden items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xl max-h-[95vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div id="colHeaderBg" class="bg-sky-600 text-white px-4 py-3 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="colFormTitle" class="font-bold text-sm sm:text-base">ชื่อแบบฟอร์ม</h3>
+          <p class="text-[11px] text-white/85">แปลง: <span id="colPlotId" class="font-semibold"></span> | <span id="colFarmer"></span></p>
+        </div>
+        <button onclick="closeModal('collectorModal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-3.5 overflow-y-auto space-y-3 text-xs flex-1">
+        <!-- แถบเลือกวันที่และจับพิกัดแปลงย่อย -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-slate-500 text-[11px] font-semibold">วันที่เก็บข้อมูล *</label>
+            <input type="date" id="colDate" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium mt-0.5" />
+          </div>
+          <div>
+            <label class="block text-slate-500 text-[11px] font-semibold">พิกัด GPS แปลงย่อยนี้</label>
+            <div class="flex items-center gap-1 mt-0.5">
+              <input type="text" id="colGps" readonly placeholder="กดจับพิกัด" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-mono text-[11px] text-slate-700" />
+              <button type="button" onclick="captureCollectorGps()" class="bg-slate-800 text-white px-2.5 py-1.5 rounded-lg shrink-0 font-medium">จับพิกัด</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ส่วนเลือก ซ้ำ (Replication) -->
+        <div id="repSelectorBox">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-slate-700">1. เลือกซ้ำ (Replication):</span>
+            <span id="repCountLabel" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div id="repTabsContainer" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- ส่วนเลือก ทรีตเมนต์ / พันธุ์ (Treatment / Variety) -->
+        <div id="trtSelectorBox">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-slate-700">2. เลือกทรีตเมนต์ / พันธุ์ (Treatment):</span>
+            <span id="trtProgressLabel" class="text-[11px] text-emerald-600 font-semibold"></span>
+          </div>
+          <div id="trtTabsContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <!-- ส่วนสลับจุดสุ่ม (ถ้าฟอร์มตั้งค่าไว้มากกว่า 1 จุด) -->
+        <div id="subPointBox" class="hidden">
+          <span class="block font-bold text-slate-700 mb-1">3. เลือกจุดสุ่มในแปลงย่อย:</span>
+          <div id="subPointTabs" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- ตาราง / ช่องกรอกข้อมูลที่แอดมินดีไซน์ไว้ -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="bg-slate-100 px-3 py-2 flex items-center justify-between border-b border-slate-200">
+            <span class="font-bold text-slate-700" id="activeSubplotBanner">กำลังบันทึก: ซ้ำ 1 - T1</span>
+            <span class="text-[11px] text-sky-700 font-semibold" id="sampleCountBadge">10 ตัวอย่าง</span>
+          </div>
+          <div class="overflow-x-auto max-h-64">
+            <table class="w-full text-center border-collapse">
+              <thead class="bg-slate-50 text-slate-600 text-[11px] sticky top-0 shadow-2xs" id="dynamicTableHead"></thead>
+              <tbody id="dynamicTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- หมายเหตุประจำแปลงย่อย -->
+        <div>
+          <label class="block text-slate-600 font-semibold mb-1">หมายเหตุของซ้ำ/ทรีตเมนต์นี้</label>
+          <input type="text" id="colNote" oninput="saveDraftCell('__note__', 0, this.value)" placeholder="ระบุหมายเหตุเพิ่มเติม..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800" />
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2 shrink-0">
+        <button onclick="closeModal('collectorModal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium text-sm">ปิด</button>
+        <button onclick="submitCollectorData()" class="flex-[2] py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow">บันทึกข้อมูลชุดนี้ลงเครื่อง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: ตั้งค่าผังทดลองรายแปลง (Plot Layout: จำนวนซ้ำ + รายการทรีตเมนต์/พันธุ์) -->
+  <!-- ===================================================================== -->
+  <div id="plotLayoutModal" class="fixed inset-0 z-[1150] bg-black/70 hidden items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">ตั้งค่าผังทดลองประจำแปลง</h3>
+          <p class="text-[11px] text-indigo-100">รหัสแปลง: <span id="pl_plot_id" class="font-bold"></span></p>
+        </div>
+        <button onclick="closeModal('plotLayoutModal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3.5 text-xs flex-1">
+        <div class="bg-indigo-50 p-3 rounded-xl border border-indigo-100 text-indigo-900">
+          กำหนดโครงสร้างการทดลองเฉพาะแปลงนี้ เช่น แปลงทดสอบพันธุ์ 4 ซ้ำ 5 พันธุ์ หรือแปลงเกษตรกรทั่วไป 1 ซ้ำ 1 พันธุ์
+        </div>
+
+        <div>
+          <label class="block text-slate-700 font-bold mb-1">รูปแบบแปลง:</label>
+          <select id="pl_mode" onchange="onPlotModeChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold">
+            <option value="single">แปลงเดี่ยว (1 พันธุ์ / 1 ทรีตเมนต์ทั่วไป)</option>
+            <option value="trial">แปลงทดลอง (แบ่งหลายซ้ำ และ หลายทรีตเมนต์/พันธุ์)</option>
+          </select>
+        </div>
+
+        <div id="pl_trial_fields" class="space-y-3 hidden">
+          <div>
+            <label class="block text-slate-700 font-bold mb-1">จำนวนซ้ำ (Replications):</label>
+            <input type="number" id="pl_reps" min="1" max="20" value="4" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-bold" />
+          </div>
+
+          <div>
+            <label class="block text-slate-700 font-bold mb-1">รายชื่อทรีตเมนต์ หรือ พันธุ์ (บรรทัดละ 1 รายการ):</label>
+            <textarea id="pl_treatments" rows="5" placeholder="T1: Control&#10;T2: ปุ๋ยสูตร A&#10;T3: ปุ๋ยสูตร B&#10;T4: ปุ๋ยสูตร C" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-medium"></textarea>
+            <p class="text-[11px] text-slate-400 mt-1">* ขึ้นบรรทัดใหม่เพื่อเพิ่มทรีตเมนต์หรือชื่อพันธุ์ได้ไม่จำกัด</p>
+          </div>
+        </div>
+
+        <div id="pl_single_fields">
+          <label class="block text-slate-700 font-bold mb-1">ชื่อพันธุ์ / ทรีตเมนต์ของแปลงนี้:</label>
+          <input type="text" id="pl_single_name" placeholder="เช่น ขอนแก่น 3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-medium" />
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2">
+        <button onclick="closeModal('plotLayoutModal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium text-sm">ยกเลิก</button>
+        <button onclick="savePlotLayout()" class="flex-[2] py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow">บันทึกผังแปลงนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: ADMIN FORM DESIGNER (แอดมินสร้าง/แก้ไขแบบฟอร์มเก็บข้อมูลเอง) -->
+  <!-- ===================================================================== -->
+  <div id="adminDesignerModal" class="fixed inset-0 z-[1250] bg-slate-100 hidden flex-col overflow-hidden">
+    <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
+      <div class="flex items-center gap-2">
+        <i data-lucide="sliders" class="w-5 h-5 text-indigo-400"></i>
+        <div>
+          <h2 class="font-bold text-sm sm:text-base leading-tight">Admin Form Designer</h2>
+          <p class="text-[11px] text-slate-400">ออกแบบหัวข้อการเก็บข้อมูล จำนวนจุดสุ่ม และจำนวนต้นตัวอย่างได้เอง</p>
+        </div>
+      </div>
+      <button onclick="closeAdminDesigner()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700">เสร็จสิ้น</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-4xl mx-auto w-full space-y-4 pb-12 text-xs">
+      <!-- แถบแชร์การตั้งค่าให้ทีมงาน -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-slate-800">แชร์โครงสร้างฟอร์ม & ผังทดลองให้ทีมงาน</div>
+          <div class="text-[11px] text-slate-500">ส่งออกไฟล์ตั้งค่า (.json) เพื่อให้เครื่องอื่นนำเข้าและใช้ฟอร์มเดียวกันทันที</div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportAdminConfig()" class="bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออกตั้งค่า
+          </button>
+          <label class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> นำเข้าตั้งค่า
+            <input type="file" accept=".json" onchange="importAdminConfig(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- รายการแบบฟอร์มที่มีอยู่ + ปุ่มสร้างใหม่ -->
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-800 text-sm">รายการแบบฟอร์มทั้งหมด (<span id="adminFormCount">0</span>)</h3>
+        <button onclick="openFormEditor(null)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl font-bold flex items-center gap-1 shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i> สร้างแบบฟอร์มใหม่
+        </button>
+      </div>
+
+      <div id="adminFormsList" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: ตัวแก้ไขแบบฟอร์ม (เพิ่ม/ลบคอลัมน์ในฟอร์ม) -->
+  <!-- ===================================================================== -->
+  <div id="formEditorModal" class="fixed inset-0 z-[1300] bg-black/75 hidden items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-bold text-base" id="fe_title">สร้าง / แก้ไขแบบฟอร์ม</h3>
+        <button onclick="closeModal('formEditorModal')" class="text-white/80"><i data-lucide="x" class="w-6 h-6"></i></button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3.5 text-xs flex-1">
+        <input type="hidden" id="fe_id" />
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-slate-700 font-bold mb-1">ชื่อแบบฟอร์ม *</label>
+            <input type="text" id="fe_name" placeholder="เช่น บันทึกการเจริญเติบโต, วัด Brix, โรคแมลง" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-700 font-bold mb-1">สีปุ่ม</label>
+            <select id="fe_color" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-slate-800 font-medium">
+              <option value="sky">สีฟ้า (Sky)</option>
+              <option value="emerald">สีเขียว (Emerald)</option>
+              <option value="amber">สีส้ม (Amber)</option>
+              <option value="rose">สีแดง (Rose)</option>
+              <option value="indigo">สีม่วง (Indigo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-slate-700 font-bold mb-1">จำนวนจุดสุ่มต่อทรีตเมนต์:</label>
+            <input type="number" id="fe_points" min="1" max="20" value="1" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 font-bold" />
+            <span class="text-[10px] text-slate-400">ใส่ 1 หากเก็บภาพรวมแปลงย่อย</span>
+          </div>
+          <div>
+            <label class="block text-slate-700 font-bold mb-1">จำนวนตัวอย่าง (ต้น) ต่อจุด:</label>
+            <input type="number" id="fe_samples" min="1" max="50" value="10" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 font-bold" />
+            <span class="text-[10px] text-slate-400">เช่น 5 ต้น, 10 ต้น หรือ 1 แถว</span>
+          </div>
+        </div>
+
+        <!-- จัดการคอลัมน์ / ตัวแปรที่ต้องการเก็บ -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="font-bold text-slate-700">หัวข้อข้อมูลที่ต้องการเก็บ (Columns):</label>
+            <button type="button" onclick="addFieldRow()" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มหัวข้อ
+            </button>
+          </div>
+          <div id="fe_fields_container" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2">
+        <button onclick="closeModal('formEditorModal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium text-sm">ยกเลิก</button>
+        <button onclick="saveFormDefinition()" class="flex-[2] py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow">บันทึกแบบฟอร์ม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: DASHBOARD สรุปผลและเปรียบเทียบรายทรีตเมนต์ -->
   <!-- ===================================================================== -->
   <div id="dashboardModal" class="fixed inset-0 z-[1200] bg-slate-100 hidden flex-col overflow-hidden">
     <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
       <div class="flex items-center gap-2.5">
-        <div class="bg-emerald-500/20 text-emerald-400 p-1.5 rounded-lg">
-          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
-        </div>
+        <i data-lucide="layout-dashboard" class="w-5 h-5 text-emerald-400"></i>
         <div>
-          <h2 class="font-bold text-sm sm:text-base leading-tight">แดชบอร์ดติดตามผลแปลงภาคสนาม</h2>
-          <p class="text-[11px] text-slate-400">สรุปข้อมูลแบบเรียลไทม์จากหน่วยความจำเครื่อง</p>
+          <h2 class="font-bold text-sm sm:text-base leading-tight">แดชบอร์ดสรุปผลและเปรียบเทียบทรีตเมนต์</h2>
+          <p class="text-[11px] text-slate-400">วิเคราะห์ข้อมูลจากหน่วยความจำเครื่อง</p>
         </div>
       </div>
-      <button onclick="closeDashboard()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-slate-700">
-        <i data-lucide="map" class="w-4 h-4 text-sky-400"></i> กลับหน้าแผนที่
-      </button>
+      <button onclick="closeDashboard()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700">กลับหน้าแผนที่</button>
     </div>
 
-    <div class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-6xl mx-auto w-full pb-12">
-      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 flex-1 min-w-[220px]">
-          <select id="dashFilterYear" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700">
-            <option value="ALL">ปีการผลิต: ทั้งหมด</option>
-          </select>
-          <select id="dashFilterZone" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700">
-            <option value="ALL">เขต: ทั้งหมด</option>
-          </select>
+    <div class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-6xl mx-auto w-full pb-12 text-xs">
+      <!-- ตัวเลือกแบบฟอร์มที่ต้องการดูสรุป + Export CSV -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-bold text-slate-700">เลือกแบบฟอร์ม:</span>
+          <select id="dashFormSelect" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-slate-800"></select>
+          <select id="dashMetricSelect" onchange="refreshDashboard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-sky-700"></select>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="exportGrowthCSV()" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV เจริญเติบโต
-          </button>
-          <button onclick="exportPestCSV()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV โรค/แมลง
-          </button>
-        </div>
+        <button onclick="exportSelectedFormCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="download" class="w-4 h-4"></i> ดาวน์โหลด CSV ฟอร์มนี้ (พร้อมวิเคราะห์สถิติ)
+        </button>
       </div>
 
+      <!-- KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <div class="flex items-center justify-between text-slate-500 text-xs">
-            <span>จำนวนแปลงทั้งหมด</span>
-            <i data-lucide="map-pin" class="w-4 h-4 text-sky-500"></i>
-          </div>
+          <div class="text-slate-500">จำนวนแปลงทั้งหมด</div>
           <div id="kpiPlots" class="text-2xl font-bold text-slate-800 mt-1">0</div>
-          <div id="kpiSurveyed" class="text-[11px] text-emerald-600 font-medium mt-0.5">สำรวจแล้ว 0 แปลง (0%)</div>
         </div>
-
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <div class="flex items-center justify-between text-slate-500 text-xs">
-            <span>พื้นที่รวมทั้งหมด</span>
-            <i data-lucide="maximize-2" class="w-4 h-4 text-emerald-500"></i>
-          </div>
-          <div class="text-2xl font-bold text-slate-800 mt-1"><span id="kpiArea">0.00</span> <span class="text-xs font-normal text-slate-500">ไร่</span></div>
-          <div class="text-[11px] text-slate-400 mt-0.5">คำนวณจากขอบเขต Polygon</div>
+          <div class="text-slate-500">ชุดข้อมูลที่บันทึกแล้ว</div>
+          <div id="kpiRecords" class="text-2xl font-bold text-sky-600 mt-1">0</div>
         </div>
-
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <div class="flex items-center justify-between text-slate-500 text-xs">
-            <span>ความสูงเฉลี่ยอ้อย</span>
-            <i data-lucide="trending-up" class="w-4 h-4 text-amber-500"></i>
-          </div>
-          <div class="text-2xl font-bold text-slate-800 mt-1"><span id="kpiAvgHeight">0.0</span> <span class="text-xs font-normal text-slate-500">ซม.</span></div>
-          <div id="kpiGrowthCount" class="text-[11px] text-amber-600 font-medium mt-0.5">จาก 0 รอบการวัด</div>
+          <div class="text-slate-500">ค่าเฉลี่ยรวมของตัวแปรที่เลือก</div>
+          <div id="kpiMeanVal" class="text-2xl font-bold text-emerald-600 mt-1">-</div>
         </div>
-
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <div class="flex items-center justify-between text-slate-500 text-xs">
-            <span>พบการระบาดโรค/แมลง</span>
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i>
-          </div>
-          <div class="text-2xl font-bold text-rose-600 mt-1"><span id="kpiPestCount">0</span> <span class="text-xs font-normal text-slate-500">จุด</span></div>
-          <div id="kpiMaxPest" class="text-[11px] text-slate-500 mt-0.5 truncate">สูงสุด: -</div>
+          <div class="text-slate-500">รอซิงก์ขึ้น Google Sheets</div>
+          <div id="kpiPending" class="text-2xl font-bold text-amber-600 mt-1">0</div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <h3 class="font-bold text-slate-800 text-sm mb-1">ความสูงเฉลี่ยแยกตามระยะอายุ (ซม.)</h3>
-          <p class="text-[11px] text-slate-400 mb-3">เปรียบเทียบข้อมูลจากแบบฟอร์ม FM-AG-006 ถึง FM-AG-010</p>
-          <div class="h-56 relative"><canvas id="growthChart"></canvas></div>
-        </div>
-
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <h3 class="font-bold text-slate-800 text-sm mb-1">สัดส่วนพื้นที่แยกตามพันธุ์อ้อย (ไร่)</h3>
-          <p class="text-[11px] text-slate-400 mb-3">สรุปข้อมูลจาก Attribute Table ของแปลงทั้งหมด</p>
-          <div class="h-56 relative flex items-center justify-center"><canvas id="varietyChart"></canvas></div>
-        </div>
-
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 lg:col-span-2">
-          <h3 class="font-bold text-slate-800 text-sm mb-1">สรุปการสำรวจโรคและแมลงศัตรูอ้อย (FM-AG-017)</h3>
-          <p class="text-[11px] text-slate-400 mb-3">ค่าเฉลี่ยเปอร์เซ็นต์การเข้าทำลาย (%) แยกตามชนิดโรค/แมลง</p>
-          <div class="h-52 relative"><canvas id="pestChart"></canvas></div>
-        </div>
+      <!-- กราฟเปรียบเทียบค่าเฉลี่ยแยกตามทรีตเมนต์ / พันธุ์ -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+        <h3 class="font-bold text-slate-800 text-sm mb-1">กราฟเปรียบเทียบค่าเฉลี่ยแยกตาม ทรีตเมนต์ / พันธุ์</h3>
+        <p class="text-[11px] text-slate-400 mb-3">คำนวณค่าเฉลี่ยรวมทุกซ้ำ (Replications) ของแต่ละทรีตเมนต์</p>
+        <div class="h-64 relative"><canvas id="trtCompareChart"></canvas></div>
       </div>
 
+      <!-- ตารางสรุปรายทรีตเมนต์ -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="p-4 border-b border-slate-100">
-          <h3 class="font-bold text-slate-800 text-sm">ตารางติดตามสถานะการเก็บข้อมูลรายแปลง</h3>
-          <p class="text-[11px] text-slate-400">กดปุ่ม "ดูบนแผนที่" เพื่อซูมไปยังตำแหน่งแปลงนั้นทันที</p>
-        </div>
+        <div class="p-3.5 border-b border-slate-100 font-bold text-slate-800 text-sm">ตารางสรุปข้อมูลล่าสุดแยกตามแปลงและทรีตเมนต์</div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
+                <th class="py-2.5 px-3">วันที่</th>
                 <th class="py-2.5 px-3">รหัสแปลง</th>
-                <th class="py-2.5 px-3">ชื่อชาวไร่</th>
-                <th class="py-2.5 px-3">พันธุ์</th>
-                <th class="py-2.5 px-3 text-right">พื้นที่ (ไร่)</th>
-                <th class="py-2.5 px-3 text-center">สถานะเก็บข้อมูล</th>
-                <th class="py-2.5 px-3 text-right">ความสูงล่าสุด</th>
-                <th class="py-2.5 px-3 text-center">แผนที่</th>
+                <th class="py-2.5 px-3">ซ้ำ (Rep)</th>
+                <th class="py-2.5 px-3">ทรีตเมนต์ / พันธุ์</th>
+                <th class="py-2.5 px-3 text-right">ค่าเฉลี่ยตัวแปร</th>
+                <th class="py-2.5 px-3">หมายเหตุ</th>
               </tr>
             </thead>
-            <tbody id="dashPlotTableBody" class="divide-y divide-slate-100"></tbody>
+            <tbody id="dashSummaryBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
       </div>
@@ -279,235 +530,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- BOTTOM SHEET -->
-  <!-- ===================================================================== -->
-  <div id="bottomSheet" class="fixed inset-x-0 bottom-0 bg-white rounded-t-2xl max-h-[85vh] flex flex-col">
-    <div onclick="closeBottomSheet()" class="w-full py-2.5 flex flex-col items-center justify-center cursor-pointer border-b border-slate-100">
-      <div class="w-10 h-1 bg-slate-300 rounded-full mb-1"></div>
-      <span class="text-[11px] text-slate-400">แตะเพื่อปิดหน้าต่าง</span>
-    </div>
-
-    <div class="p-4 overflow-y-auto space-y-4 pb-8">
-      <div>
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-base font-bold text-sky-600">ข้อมูลแปลง</h2>
-          <span id="d_variety_badge" class="text-xs px-2.5 py-0.5 rounded-full font-medium bg-sky-100 text-sky-700">พันธุ์: -</span>
-        </div>
-
-        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-1 text-xs">
-          <div class="flex justify-between"><span class="text-slate-500">ปีการผลิต :</span> <span id="d_year" class="font-semibold text-slate-800">-</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">ประเภทอ้อย :</span> <span id="d_type" class="font-semibold text-slate-800">-</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">รหัส / ชื่อชาวไร่ :</span> <span id="d_farmer" class="font-semibold text-slate-800">-</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">รหัสแปลง :</span> <span id="d_plot_id" class="font-bold text-sky-600">-</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">พื้นที่ :</span> <span id="d_area" class="font-semibold text-slate-800">-</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">เขต / ผู้รับผิดชอบ :</span> <span id="d_zone_staff" class="font-medium text-slate-800">-</span></div>
-        </div>
-      </div>
-
-      <div>
-        <h3 class="text-base font-bold text-sky-600 mb-2">แบบฟอร์มบันทึกข้อมูลภาคสนาม</h3>
-
-        <button onclick="openHistoryModal()" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl shadow-sm text-sm mb-3">
-          ดูประวัติการบันทึกของแปลงนี้ (<span id="plotActivityCount">0</span> รายการ)
-        </button>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <button onclick="openGrowthModal()" class="bg-[#1890ff] hover:bg-sky-600 active:scale-[0.98] text-white rounded-xl p-4 flex flex-col items-center justify-center gap-1.5 shadow-sm text-center">
-            <i data-lucide="sprout" class="w-8 h-8"></i>
-            <span class="text-sm font-semibold leading-tight">บันทึกการเจริญเติบโต</span>
-            <span class="text-[10px] text-sky-100 bg-sky-700/40 px-2 py-0.5 rounded-full">4 จุด × 10 ต้น</span>
-          </button>
-
-          <button onclick="openPestModal()" class="bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white rounded-xl p-4 flex flex-col items-center justify-center gap-1.5 shadow-sm text-center">
-            <i data-lucide="bug" class="w-8 h-8"></i>
-            <span class="text-sm font-semibold leading-tight">สำรวจโรคและแมลง</span>
-            <span class="text-[10px] text-rose-100 bg-rose-800/40 px-2 py-0.5 rounded-full">FM-AG-017</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL A: ฟอร์มบันทึกการเจริญเติบโตอ้อย (4 จุด × 10 ต้น) -->
-  <!-- ===================================================================== -->
-  <div id="growthModal" class="fixed inset-0 z-[1100] bg-black/70 hidden items-center justify-center p-2 sm:p-4">
-    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="bg-sky-600 text-white px-4 py-3 flex items-center justify-between">
-        <div>
-          <h3 class="font-bold text-sm sm:text-base">บันทึกการเจริญเติบโต (4 จุด × 10 ต้น)</h3>
-          <p class="text-[11px] text-sky-100">แปลง: <span id="g_plot_id" class="font-semibold"></span> | <span id="g_farmer"></span></p>
-        </div>
-        <button onclick="closeModal('growthModal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
-      </div>
-
-      <div class="p-4 overflow-y-auto space-y-3.5 text-xs flex-1">
-        <div class="grid grid-cols-2 gap-2.5 bg-sky-50 p-3 rounded-xl border border-sky-100">
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">ระยะอายุ / รหัสฟอร์ม *</label>
-            <select id="g_stage" onchange="onGrowthStageChange()" class="w-full bg-white border border-sky-300 rounded-lg px-2.5 py-2 text-slate-800 font-semibold">
-              <option value="FM-AG-006">2 เดือน (FM-AG-006)</option>
-              <option value="FM-AG-007">4 เดือน (FM-AG-007)</option>
-              <option value="FM-AG-008">6 เดือน (FM-AG-008)</option>
-              <option value="FM-AG-009">8-10 เดือน (FM-AG-009)</option>
-              <option value="FM-AG-010">12 เดือน (FM-AG-010)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">วันที่บันทึก *</label>
-            <input type="date" id="g_date" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800" />
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="font-bold text-slate-700">เลือกจุดสุ่มสำรวจ (จุดที่ 1–4):</span>
-            <button onclick="capturePointGps('g_gps')" class="text-[11px] bg-slate-800 text-white px-2.5 py-1 rounded-lg flex items-center gap-1">
-              <i data-lucide="map-pin" class="w-3 h-3"></i> ดึงพิกัดจุดนี้
-            </button>
-          </div>
-          <div class="grid grid-cols-4 gap-2" id="pointTabs">
-            <button type="button" onclick="selectSamplePoint(1)" class="pt-btn py-2.5 rounded-xl font-bold border text-center" data-pt="1">จุดที่ 1</button>
-            <button type="button" onclick="selectSamplePoint(2)" class="pt-btn py-2.5 rounded-xl font-bold border text-center" data-pt="2">จุดที่ 2</button>
-            <button type="button" onclick="selectSamplePoint(3)" class="pt-btn py-2.5 rounded-xl font-bold border text-center" data-pt="3">จุดที่ 3</button>
-            <button type="button" onclick="selectSamplePoint(4)" class="pt-btn py-2.5 rounded-xl font-bold border text-center" data-pt="4">จุดที่ 4</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-          <div>
-            <label class="block text-slate-500 text-[11px]">ระยะร่อง (ม.)</label>
-            <input type="number" step="0.01" id="pt_row_space" oninput="saveCurrentPointToMemory()" placeholder="1.50" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-800 font-semibold mt-0.5" />
-          </div>
-          <div>
-            <label class="block text-slate-500 text-[11px]" id="lbl_count_unit">จำนวนกอ/หลุม</label>
-            <input type="number" id="pt_clump_count" oninput="saveCurrentPointToMemory()" placeholder="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-800 font-semibold mt-0.5" />
-          </div>
-          <div>
-            <label class="block text-slate-500 text-[11px]" id="lbl_stalk_unit">จำนวนหน่อ/ลำ</label>
-            <input type="number" id="pt_stalk_count" oninput="saveCurrentPointToMemory()" placeholder="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-800 font-semibold mt-0.5" />
-          </div>
-          <div class="col-span-3 flex justify-between items-center pt-1 text-[11px] text-slate-500 border-t border-slate-200/70">
-            <span>พิกัดจุดสุ่มนี้:</span>
-            <span id="g_gps" class="font-mono text-slate-700">ยังไม่ได้ดึงพิกัด</span>
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-slate-700">ข้อมูลรายต้น (10 ต้น ในจุดที่ <span id="currentPtLabel">1</span>)</span>
-            <span id="ptAvgBadge" class="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-semibold">เฉลี่ยสูง: 0 ซม.</span>
-          </div>
-          <div class="border border-slate-200 rounded-xl overflow-hidden">
-            <table class="w-full text-center border-collapse">
-              <thead class="bg-slate-100 text-slate-600 text-[11px]" id="plantTableHead"></thead>
-              <tbody id="plantTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-slate-600 font-semibold mb-1">หมายเหตุ / สภาพแปลง</label>
-          <input type="text" id="g_note" placeholder="ระบุสภาพแปลงเพิ่มเติม..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800" />
-        </div>
-      </div>
-
-      <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2">
-        <button onclick="closeModal('growthModal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium text-sm">ยกเลิก</button>
-        <button onclick="submitGrowthForm()" class="flex-[2] py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-sm shadow">บันทึกข้อมูลลงเครื่อง</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL B: ฟอร์มบันทึกโรคและแมลง (FM-AG-017) -->
-  <!-- ===================================================================== -->
-  <div id="pestModal" class="fixed inset-0 z-[1100] bg-black/70 hidden items-center justify-center p-3">
-    <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="bg-rose-600 text-white px-4 py-3 flex items-center justify-between">
-        <div>
-          <h3 class="font-bold text-base">บันทึกโรคและแมลง (FM-AG-017)</h3>
-          <p class="text-[11px] text-rose-100">แปลง: <span id="p_plot_id" class="font-semibold"></span> | <span id="p_farmer"></span></p>
-        </div>
-        <button onclick="closeModal('pestModal')" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
-      </div>
-
-      <div class="p-4 overflow-y-auto space-y-3 text-xs flex-1">
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">วันที่สำรวจ *</label>
-            <input type="date" id="p_date" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800" />
-          </div>
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">จุดที่สำรวจ</label>
-            <select id="p_point" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 font-medium">
-              <option value="จุดที่ 1">จุดที่ 1</option>
-              <option value="จุดที่ 2">จุดที่ 2</option>
-              <option value="จุดที่ 3">จุดที่ 3</option>
-              <option value="จุดที่ 4">จุดที่ 4</option>
-              <option value="ภาพรวมทั้งแปลง">ภาพรวมทั้งแปลง</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-slate-600 font-semibold mb-1">ประเภทศัตรูอ้อย *</label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="flex items-center gap-2 border rounded-lg p-2 cursor-pointer has-[:checked]:bg-rose-50 has-[:checked]:border-rose-500">
-              <input type="radio" name="p_category" value="แมลงศัตรูอ้อย" checked onchange="updatePestOptions()" />
-              <span class="font-medium text-slate-800">แมลงศัตรูอ้อย</span>
-            </label>
-            <label class="flex items-center gap-2 border rounded-lg p-2 cursor-pointer has-[:checked]:bg-rose-50 has-[:checked]:border-rose-500">
-              <input type="radio" name="p_category" value="โรคอ้อย" onchange="updatePestOptions()" />
-              <span class="font-medium text-slate-800">โรคอ้อย</span>
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-slate-600 font-semibold mb-1">ชนิดโรค / แมลงที่พบ *</label>
-          <select id="p_species" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 font-medium"></select>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">จำนวนที่สำรวจ (ต้น/กอ)</label>
-            <input type="number" id="p_total_checked" value="10" oninput="calcPestPercent()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800" />
-          </div>
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">จำนวนที่พบการทำลาย</label>
-            <input type="number" id="p_infected_count" value="0" oninput="calcPestPercent()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 font-bold text-rose-600" />
-          </div>
-        </div>
-
-        <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5 flex items-center justify-between">
-          <span class="text-rose-800 font-medium">เปอร์เซ็นต์การเข้าทำลาย:</span>
-          <span id="p_percent_display" class="text-base font-bold text-rose-600">0.0 % (ปกติ)</span>
-        </div>
-
-        <div>
-          <label class="block text-slate-600 font-semibold mb-1">คำแนะนำ / การควบคุมกำจัด</label>
-          <textarea id="p_advice" rows="2" placeholder="ระบุแนวทางจัดการ..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800"></textarea>
-        </div>
-
-        <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-[11px]">
-          <span class="text-slate-500">พิกัดจุดที่พบ:</span>
-          <div class="flex items-center gap-2">
-            <span id="p_gps" class="font-mono text-slate-700">-</span>
-            <button type="button" onclick="capturePointGps('p_gps')" class="bg-slate-800 text-white px-2 py-0.5 rounded">จับพิกัด</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2">
-        <button onclick="closeModal('pestModal')" class="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium text-sm">ยกเลิก</button>
-        <button onclick="submitPestForm()" class="flex-[2] py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-sm shadow">บันทึก FM-AG-017</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODALS อื่นๆ (Import QGIS / ประวัติ / ตั้งค่า) -->
+  <!-- MODALS อื่นๆ (Import QGIS / ประวัติ / ตั้งค่า Google Sheets) -->
   <!-- ===================================================================== -->
   <div id="importModal" class="fixed inset-0 z-[1100] bg-black/60 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
@@ -519,7 +542,7 @@
         <p class="font-semibold text-sky-800">ขั้นตอน Export จาก QGIS:</p>
         <p>คลิกขวาที่ Layer > <b>Export > Save Features As...</b> เลือก Format: <b>GeoJSON</b> และ CRS: <b>EPSG:4326 (WGS 84)</b></p>
       </div>
-      <div class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center space-y-2">
+      <div class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center">
         <input type="file" accept=".geojson,.json" onchange="handleGeojsonUpload(event)" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white" />
       </div>
       <div class="flex justify-between items-center">
@@ -554,11 +577,38 @@
     </div>
   </div>
 
-  <!-- โหลด Leaflet JS จาก cdnjs -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
-    const TOTAL_POINTS = 4;
-    const PLANTS_PER_POINT = 10;
+    // =========================================================================
+    // 1. ข้อมูลเริ่มต้น (Default Forms & Sample GeoJSON)
+    // =========================================================================
+    const DEFAULT_FORMS = [
+      {
+        id: 'form_growth',
+        name: 'บันทึกการเจริญเติบโต',
+        color: 'sky',
+        points: 1,
+        samples: 10,
+        fields: [
+          { key: 'height_cm', label: 'ความสูง (ซม.)', type: 'number' },
+          { key: 'stalk_count', label: 'จำนวนหน่อ/ลำ', type: 'number' },
+          { key: 'diameter_cm', label: 'เส้นผ่านศูนย์กลาง (ซม.)', type: 'number' },
+          { key: 'nodes', label: 'จำนวนปล้อง', type: 'number' }
+        ]
+      },
+      {
+        id: 'form_pest',
+        name: 'สำรวจโรคและแมลง',
+        color: 'rose',
+        points: 1,
+        samples: 1,
+        fields: [
+          { key: 'pest_type', label: 'ชนิดโรค/แมลง', type: 'select', options: 'ปกติ/ไม่พบ, หนอนกออ้อย, ด้วงหนวดยาว, แมลงนูนหลวง, โรคใบขาว, โรคแส้ดำ, โรคเหี่ยวเน่าแดง' },
+          { key: 'checked_qty', label: 'จำนวนที่สำรวจ (กอ)', type: 'number' },
+          { key: 'infected_qty', label: 'จำนวนที่พบทำลาย (กอ)', type: 'number' }
+        ]
+      }
+    ];
 
     const SAMPLE_GEOJSON = {
       "type": "FeatureCollection",
@@ -566,67 +616,59 @@
         {
           "type": "Feature",
           "properties": {
-            "year": "256970", "crop_type": "ตอ 1", "variety": "ขอนแก่น 3",
+            "year": "256970", "crop_type": "แปลงทดลองปุ๋ย", "variety": "ขอนแก่น 3",
             "farmer_id": "3810252", "farmer_name": "นายสมเกียรติ เวชการ",
             "plot_id": "7051102226", "area_rai": 7.32, "zone": "ESRD",
-            "staff": "ศุภฤกษ์ แพงอก", "status_color": "#22c55e"
+            "staff": "ศุภฤกษ์ แพงอก", "status_color": "#6366f1"
           },
           "geometry": { "type": "Polygon", "coordinates": [[[102.1255, 13.8415], [102.1263, 13.8414], [102.1260, 13.8402], [102.1252, 13.8403], [102.1255, 13.8415]]] }
         },
         {
           "type": "Feature",
           "properties": {
-            "year": "256970", "crop_type": "อ้อยปลูกใหม่", "variety": "LK92-11",
+            "year": "256970", "crop_type": "อ้อยตอ 1", "variety": "LK92-11",
             "farmer_id": "3810255", "farmer_name": "นางสมศรี ใจดี",
             "plot_id": "7051102227", "area_rai": 10.50, "zone": "ESRD",
-            "staff": "ศุภฤกษ์ แพงอก", "status_color": "#eab308"
+            "staff": "ศุภฤกษ์ แพงอก", "status_color": "#22c55e"
           },
           "geometry": { "type": "Polygon", "coordinates": [[[102.1263, 13.8408], [102.1278, 13.8405], [102.1276, 13.8397], [102.1261, 13.8400], [102.1263, 13.8408]]] }
         }
       ]
     };
 
-    const PEST_LIST = {
-      "แมลงศัตรูอ้อย": [
-        "หนอนกออ้อย (Sugarcane Borers)",
-        "ด้วงหนวดยาวอ้อย (Sugarcane Longhorn Beetle)",
-        "แมลงนูนหลวง (White Grub)",
-        "เพลี้ยจักจั่นอ้อย / เพลี้ยอ่อน",
-        "ปลวกกัดกินท่อนพันธุ์/ตออ้อย",
-        "หนูนา / ศัตรูอื่นๆ"
-      ],
-      "โรคอ้อย": [
-        "โรคใบขาว (White Leaf Disease)",
-        "โรคแส้ดำ (Smut)",
-        "โรคเหี่ยวเน่าแดง (Red Rot)",
-        "โรคกอตะไคร้ (Grassy Shoot)",
-        "โรคราสนิม / โรคใบจุดวงแหวน"
-      ]
-    };
-
+    // =========================================================================
+    // 2. ตัวแปรสถานะระบบ
+    // =========================================================================
     let map, baseLayers = [], currentBaseIdx = 0, geojsonLayer, userMarker;
     let currentGeojson = null;
     let selectedFeature = null;
-    let growthLogs = [];
-    let pestLogs = [];
-    let currentUserCoords = null;
     let layersByPlotId = {};
+
+    // ข้อมูลที่เก็บใน LocalStorage
+    let formDefinitions = [];
+    let plotLayouts = {}; // เก็บผังทดลองรายแปลง { [plotId]: { mode: 'trial'|'single', reps: 4, treatments: ['T1','T2'] } }
+    let trialRecords = [];  // เก็บข้อมูลทั้งหมด
+
+    // ตัวแปรหน้าจอ Collector
+    let activeFormDef = null;
+    let activeLayout = null;
+    let curRep = 1;
+    let curTrtIdx = 0;
+    let curSubPt = 1;
+    let draftSubplotCache = {}; // เก็บค่าชั่วคราวของแต่ละ Rep-Trt-SubPt
 
     let isMeasureMode = false;
     let measurePoints = [];
     let measureLayerGroup = null;
+    let trtChartInstance = null;
 
-    let activePoint = 1;
-    let draftPointsData = {};
-
-    let growthChartInstance = null;
-    let varietyChartInstance = null;
-    let pestChartInstance = null;
-
+    // =========================================================================
+    // 3. เริ่มต้นระบบ
+    // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
       initMap();
-      loadLocalStorageData();
+      loadAllStorage();
       updateNetworkStatus();
       window.addEventListener('online', () => { updateNetworkStatus(); syncPendingData(); });
       window.addEventListener('offline', updateNetworkStatus);
@@ -637,21 +679,13 @@
     });
 
     function initMap() {
-      if (typeof L === 'undefined') {
-        alert('ไม่สามารถโหลดไลบรารีแผนที่ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือลองเปิดผ่านมือถือ');
-        return;
-      }
-
+      if (typeof L === 'undefined') return;
       map = L.map('map', { zoomControl: false, attributionControl: false }).setView([13.8408, 102.1262], 16);
-
-      // เตรียมแผนที่พื้นหลัง 3 ชั้น (ดาวเทียม Esri, ดาวเทียม Google Hybrid, แผนที่ถนน OSM)
       const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
       const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 });
       const osmStreet = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
-
       baseLayers = [esriSat, googleHybrid, osmStreet];
       baseLayers[0].addTo(map);
-
       measureLayerGroup = L.layerGroup().addTo(map);
 
       map.on('click', (e) => {
@@ -661,18 +695,15 @@
       });
     }
 
-    function toggleBaseMap() {
-      if (!map || baseLayers.length === 0) return;
-      map.removeLayer(baseLayers[currentBaseIdx]);
-      currentBaseIdx = (currentBaseIdx + 1) % baseLayers.length;
-      baseLayers[currentBaseIdx].addTo(map);
-    }
-
-    function loadLocalStorageData() {
+    function loadAllStorage() {
       const savedGeo = localStorage.getItem('offline_qgis_geojson');
       currentGeojson = savedGeo ? JSON.parse(savedGeo) : SAMPLE_GEOJSON;
-      growthLogs = JSON.parse(localStorage.getItem('offline_growth_logs') || '[]');
-      pestLogs = JSON.parse(localStorage.getItem('offline_pest_logs') || '[]');
+
+      const savedForms = localStorage.getItem('admin_form_definitions');
+      formDefinitions = savedForms ? JSON.parse(savedForms) : DEFAULT_FORMS;
+
+      plotLayouts = JSON.parse(localStorage.getItem('admin_plot_layouts') || '{}');
+      trialRecords = JSON.parse(localStorage.getItem('offline_trial_records') || '[]');
 
       const savedUrl = localStorage.getItem('gas_webapp_url');
       if (savedUrl) document.getElementById('gasUrlInput').value = savedUrl;
@@ -683,6 +714,9 @@
       updatePendingBadge();
     }
 
+    // =========================================================================
+    // 4. แผนที่และการเลือกแปลง
+    // =========================================================================
     function populateFilters() {
       const years = new Set(), zones = new Set();
       (currentGeojson.features || []).forEach(f => {
@@ -690,18 +724,13 @@
         if (p.year || p.ปีการผลิต) years.add(p.year || p.ปีการผลิต);
         if (p.zone || p.เขต) zones.add(p.zone || p.เขต);
       });
+      const ySel = document.getElementById('filterYear');
+      ySel.innerHTML = '<option value="ALL">ปีการผลิต: ทั้งหมด</option>';
+      years.forEach(y => ySel.innerHTML += `<option value="${y}">${y}</option>`);
 
-      ['filterYear', 'dashFilterYear'].forEach(id => {
-        const sel = document.getElementById(id);
-        sel.innerHTML = '<option value="ALL">ปีการผลิต: ทั้งหมด</option>';
-        years.forEach(y => sel.innerHTML += `<option value="${y}">${y}</option>`);
-      });
-
-      ['filterZone', 'dashFilterZone'].forEach(id => {
-        const sel = document.getElementById(id);
-        sel.innerHTML = '<option value="ALL">เขต: ทั้งหมด</option>';
-        zones.forEach(z => sel.innerHTML += `<option value="${z}">${z}</option>`);
-      });
+      const zSel = document.getElementById('filterZone');
+      zSel.innerHTML = '<option value="ALL">เขต: ทั้งหมด</option>';
+      zones.forEach(z => zSel.innerHTML += `<option value="${z}">${z}</option>`);
     }
 
     function renderPolygons() {
@@ -734,7 +763,6 @@
           const p = feature.properties || {};
           const plotId = String(p.plot_id || p.รหัสแปลง || '-');
           layersByPlotId[plotId] = { feature, layer };
-
           if (showLabel) {
             layer.bindTooltip(plotId, { permanent: true, direction: 'center', className: 'bg-black/75 text-white border-0 text-[10px] px-1.5 py-0.5 rounded' });
           }
@@ -749,56 +777,547 @@
 
     function clearSearch() { document.getElementById('searchInput').value = ''; renderPolygons(); }
 
-    function calcAreaRai(feature) {
-      if (typeof turf !== 'undefined') return turf.area(feature) / 1600;
-      return 0;
+    function getPlotLayout(plotId, props) {
+      if (plotLayouts[plotId]) return plotLayouts[plotId];
+      // ค่าเริ่มต้นหากยังไม่เคยตั้งค่าแปลงนี้ (1 ซ้ำ 1 พันธุ์)
+      const defaultTrt = props?.variety || props?.พันธุ์อ้อย || 'แปลงทั่วไป (1 พันธุ์)';
+      return { mode: 'single', reps: 1, treatments: [defaultTrt] };
     }
 
     function selectPlot(feature, layer) {
       selectedFeature = feature;
       const p = feature.properties || {};
-      const areaRai = p.area_rai || p.พื้นที่ || calcAreaRai(feature).toFixed(2);
+      const areaRai = p.area_rai || p.พื้นที่ || (typeof turf !== 'undefined' ? (turf.area(feature) / 1600).toFixed(2) : '0.00');
       const plotId = String(p.plot_id || p.รหัสแปลง || '-');
+      const layout = getPlotLayout(plotId, p);
 
-      document.getElementById('d_variety_badge').textContent = `พันธุ์: ${p.variety || p.พันธุ์อ้อย || '-'}`;
+      document.getElementById('d_trial_badge').textContent = layout.mode === 'trial'
+        ? `แปลงทดลอง: ${layout.reps} ซ้ำ × ${layout.treatments.length} ทรีตเมนต์`
+        : `แปลงเดี่ยว: ${layout.treatments[0]}`;
+
       document.getElementById('d_year').textContent = p.year || p.ปีการผลิต || '-';
-      document.getElementById('d_type').textContent = p.crop_type || p.ประเภทอ้อย || '-';
+      document.getElementById('d_type_var').textContent = `${p.crop_type || '-'} / ${p.variety || '-'}`;
       document.getElementById('d_farmer').textContent = `${p.farmer_id || ''} ${p.farmer_name || p.ชื่อชาวไร่ || '-'}`;
       document.getElementById('d_plot_id').textContent = plotId;
       document.getElementById('d_area').textContent = `${areaRai} ไร่`;
       document.getElementById('d_zone_staff').textContent = `${p.zone || '-'} / ${p.staff || p.ผู้รับผิดชอบ || '-'}`;
 
-      updatePlotRecordCount(plotId);
-      map.fitBounds(layer.getBounds(), { paddingBottomRight: [0, 310], maxZoom: 17 });
+      const recCount = trialRecords.filter(r => String(r.plot_id) === plotId).length;
+      document.getElementById('plotActivityCount').textContent = recCount;
+
+      renderBottomSheetFormButtons();
+      map.fitBounds(layer.getBounds(), { paddingBottomRight: [0, 320], maxZoom: 17 });
       document.getElementById('bottomSheet').classList.add('open');
     }
 
-    function jumpToPlotOnMap(plotId) {
-      closeDashboard();
-      const target = layersByPlotId[String(plotId)];
-      if (target) {
-        selectPlot(target.feature, target.layer);
-      } else {
-        alert('ไม่พบแปลงนี้ในตัวกรองแผนที่ปัจจุบัน');
-      }
-    }
-
-    function updatePlotRecordCount(plotId) {
-      const gCount = growthLogs.filter(x => String(x.plot_id) === String(plotId)).length;
-      const pCount = pestLogs.filter(x => String(x.plot_id) === String(plotId)).length;
-      document.getElementById('plotActivityCount').textContent = gCount + pCount;
+    function renderBottomSheetFormButtons() {
+      const container = document.getElementById('dynamicFormButtons');
+      const colorMap = {
+        sky: 'bg-sky-600 hover:bg-sky-700',
+        emerald: 'bg-emerald-600 hover:bg-emerald-700',
+        amber: 'bg-amber-500 hover:bg-amber-600',
+        rose: 'bg-rose-600 hover:bg-rose-700',
+        indigo: 'bg-indigo-600 hover:bg-indigo-700'
+      };
+      container.innerHTML = formDefinitions.map(f => {
+        const bg = colorMap[f.color] || colorMap.sky;
+        return `<button onclick="openCollector('${f.id}')" class="${bg} active:scale-[0.98] text-white rounded-xl p-3.5 flex flex-col items-center justify-center gap-1 shadow-sm text-center">
+          <i data-lucide="clipboard-edit" class="w-7 h-7"></i>
+          <span class="text-sm font-semibold leading-tight">${f.name}</span>
+          <span class="text-[10px] bg-black/20 px-2 py-0.5 rounded-full">${f.points} จุด × ${f.samples} ตัวอย่าง</span>
+        </button>`;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
     }
 
     function closeBottomSheet() { document.getElementById('bottomSheet').classList.remove('open'); }
 
     // =========================================================================
-    // DASHBOARD LOGIC
+    // 5. ตั้งค่าผังทดลองรายแปลง (Plot Layout Modal)
+    // =========================================================================
+    function openPlotLayoutModal() {
+      if (!selectedFeature) return;
+      const p = selectedFeature.properties || {};
+      const plotId = String(p.plot_id || p.รหัสแปลง || '-');
+      const layout = getPlotLayout(plotId, p);
+
+      document.getElementById('pl_plot_id').textContent = plotId;
+      document.getElementById('pl_mode').value = layout.mode;
+      document.getElementById('pl_reps').value = layout.reps || 4;
+      document.getElementById('pl_treatments').value = layout.mode === 'trial'
+        ? layout.treatments.join('
+')
+        : 'T1: Control
+T2: ทรีตเมนต์ 2
+T3: ทรีตเมนต์ 3
+T4: ทรีตเมนต์ 4';
+      document.getElementById('pl_single_name').value = layout.treatments[0] || p.variety || 'แปลงทั่วไป';
+
+      onPlotModeChange();
+      openModal('plotLayoutModal');
+    }
+
+    function onPlotModeChange() {
+      const mode = document.getElementById('pl_mode').value;
+      document.getElementById('pl_trial_fields').classList.toggle('hidden', mode !== 'trial');
+      document.getElementById('pl_single_fields').classList.toggle('hidden', mode === 'trial');
+    }
+
+    function savePlotLayout() {
+      const p = selectedFeature.properties || {};
+      const plotId = String(p.plot_id || p.รหัสแปลง || '-');
+      const mode = document.getElementById('pl_mode').value;
+
+      let reps = 1;
+      let treatments = [];
+
+      if (mode === 'trial') {
+        reps = Math.max(1, parseInt(document.getElementById('pl_reps').value) || 1);
+        treatments = document.getElementById('pl_treatments').value
+          .split('
+')
+          .map(s => s.trim())
+          .filter(s => s !== '');
+        if (treatments.length === 0) return alert('กรุณาระบุชื่อทรีตเมนต์หรือพันธุ์อย่างน้อย 1 รายการ');
+      } else {
+        reps = 1;
+        const singleName = document.getElementById('pl_single_name').value.trim() || 'แปลงทั่วไป';
+        treatments = [singleName];
+      }
+
+      plotLayouts[plotId] = { mode, reps, treatments };
+      localStorage.setItem('admin_plot_layouts', JSON.stringify(plotLayouts));
+
+      document.getElementById('d_trial_badge').textContent = mode === 'trial'
+        ? `แปลงทดลอง: ${reps} ซ้ำ × ${treatments.length} ทรีตเมนต์`
+        : `แปลงเดี่ยว: ${treatments[0]}`;
+
+      closeModal('plotLayoutModal');
+      alert('บันทึกโครงสร้างผังทดลองของแปลงนี้เรียบร้อยแล้ว');
+    }
+
+    // =========================================================================
+    // 6. หน้าจอเก็บข้อมูลภาคสนาม (Dynamic Collector: Rep x Treatment x Point x Sample)
+    // =========================================================================
+    function openCollector(formId) {
+      if (!selectedFeature) return;
+      activeFormDef = formDefinitions.find(f => f.id === formId);
+      if (!activeFormDef) return;
+
+      const p = selectedFeature.properties || {};
+      const plotId = String(p.plot_id || p.รหัสแปลง || '-');
+      activeLayout = getPlotLayout(plotId, p);
+
+      const headerColors = {
+        sky: 'bg-sky-600', emerald: 'bg-emerald-600', amber: 'bg-amber-600', rose: 'bg-rose-600', indigo: 'bg-indigo-600'
+      };
+      document.getElementById('colHeaderBg').className = `${headerColors[activeFormDef.color] || 'bg-sky-600'} text-white px-4 py-3 flex items-center justify-between shrink-0`;
+      document.getElementById('colFormTitle').textContent = activeFormDef.name;
+      document.getElementById('colPlotId').textContent = plotId;
+      document.getElementById('colFarmer').textContent = p.farmer_name || p.ชื่อชาวไร่ || '-';
+      document.getElementById('colDate').value = new Date().toISOString().split('T')[0];
+
+      curRep = 1;
+      curTrtIdx = 0;
+      curSubPt = 1;
+      draftSubplotCache = {};
+
+      renderCollectorSelectors();
+      renderCollectorGrid();
+      openModal('collectorModal');
+    }
+
+    function getCacheKey(rep, trtIdx, subPt) {
+      return `R${rep}_T${trtIdx}_P${subPt}`;
+    }
+
+    function ensureSubplotCache(key) {
+      if (!draftSubplotCache[key]) {
+        draftSubplotCache[key] = {
+          gps: '',
+          note: '',
+          rows: Array.from({ length: activeFormDef.samples }, () => ({}))
+        };
+      }
+      return draftSubplotCache[key];
+    }
+
+    function renderCollectorSelectors() {
+      // 1. ปุ่มซ้ำ (Rep)
+      const repBox = document.getElementById('repSelectorBox');
+      if (activeLayout.reps <= 1 && activeLayout.mode === 'single') {
+        repBox.classList.add('hidden');
+      } else {
+        repBox.classList.remove('hidden');
+        document.getElementById('repCountLabel').textContent = `ทั้งหมด ${activeLayout.reps} ซ้ำ`;
+        const repContainer = document.getElementById('repTabsContainer');
+        let repHtml = '';
+        for (let r = 1; r <= activeLayout.reps; r++) {
+          const isAct = r === curRep;
+          repHtml += `<button type="button" onclick="switchCollectorSlot(${r}, ${curTrtIdx}, 1)"
+            class="px-3.5 py-1.5 rounded-lg font-bold border text-xs transition ${isAct ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white text-slate-600 border-slate-300'}">
+            ซ้ำที่ ${r}
+          </button>`;
+        }
+        repContainer.innerHTML = repHtml;
+      }
+
+      // 2. ปุ่มทรีตเมนต์ / พันธุ์ (Treatment)
+      const trtContainer = document.getElementById('trtTabsContainer');
+      let doneInRep = 0;
+      trtContainer.innerHTML = activeLayout.treatments.map((trtName, idx) => {
+        const isAct = idx === curTrtIdx;
+        // เช็กว่ามีข้อมูลใน cache หรือเคยบันทึกแล้วหรือยัง
+        const k = getCacheKey(curRep, idx, 1);
+        const hasDraft = draftSubplotCache[k] && draftSubplotCache[k].rows.some(r => Object.values(r).some(v => v !== '' && v !== undefined));
+        if (hasDraft) doneInRep++;
+
+        return `<button type="button" onclick="switchCollectorSlot(${curRep}, ${idx}, 1)"
+          class="p-2 rounded-xl border text-left text-xs font-semibold truncate transition ${
+            isAct ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' :
+            hasDraft ? 'bg-emerald-50 text-emerald-800 border-emerald-400' : 'bg-white text-slate-700 border-slate-300'
+          }">
+          ${trtName}
+        </button>`;
+      }).join('');
+      document.getElementById('trtProgressLabel').textContent = `กรอกแล้ว ${doneInRep}/${activeLayout.treatments.length}`;
+
+      // 3. ปุ่มจุดสุ่มย่อย (Sub-points)
+      const subBox = document.getElementById('subPointBox');
+      if (activeFormDef.points <= 1) {
+        subBox.classList.add('hidden');
+      } else {
+        subBox.classList.remove('hidden');
+        let subHtml = '';
+        for (let p = 1; p <= activeFormDef.points; p++) {
+          const isAct = p === curSubPt;
+          subHtml += `<button type="button" onclick="switchCollectorSlot(${curRep}, ${curTrtIdx}, ${p})"
+            class="px-3 py-1 rounded-lg font-bold border text-xs ${isAct ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-300'}">
+            จุดสุ่ม ${p}
+          </button>`;
+        }
+        document.getElementById('subPointTabs').innerHTML = subHtml;
+      }
+    }
+
+    function switchCollectorSlot(rep, trtIdx, subPt) {
+      curRep = rep;
+      curTrtIdx = trtIdx;
+      curSubPt = subPt;
+      renderCollectorSelectors();
+      renderCollectorGrid();
+    }
+
+    function renderCollectorGrid() {
+      const key = getCacheKey(curRep, curTrtIdx, curSubPt);
+      const slotData = ensureSubplotCache(key);
+      const trtName = activeLayout.treatments[curTrtIdx] || '-';
+
+      document.getElementById('activeSubplotBanner').textContent = activeLayout.mode === 'trial'
+        ? `ซ้ำ ${curRep} | ${trtName}${activeFormDef.points > 1 ? ` (จุด ${curSubPt})` : ''}`
+        : `${trtName}${activeFormDef.points > 1 ? ` (จุด ${curSubPt})` : ''}`;
+
+      document.getElementById('sampleCountBadge').textContent = `${activeFormDef.samples} ตัวอย่าง`;
+      document.getElementById('colGps').value = slotData.gps || '';
+      document.getElementById('colNote').value = slotData.note || '';
+
+      // สร้างหัวตารางตาม Fields ที่แอดมินออกแบบ
+      const thead = document.getElementById('dynamicTableHead');
+      thead.innerHTML = `<tr>
+        <th class="py-2 px-2 w-12 bg-slate-100">#</th>
+        ${activeFormDef.fields.map(f => `<th class="py-2 px-2 min-w-[95px]">${f.label}</th>`).join('')}
+      </tr>`;
+
+      // สร้างแถวกรอกข้อมูลตามจำนวนตัวอย่าง
+      const tbody = document.getElementById('dynamicTableBody');
+      tbody.innerHTML = slotData.rows.map((rowObj, rIdx) => {
+        const cells = activeFormDef.fields.map(f => {
+          const val = rowObj[f.key] ?? '';
+          if (f.type === 'select') {
+            const opts = (f.options || '').split(',').map(o => o.trim()).filter(Boolean);
+            return `<td class="p-1">
+              <select onchange="saveDraftCell('${f.key}', ${rIdx}, this.value)" class="w-full border border-slate-200 rounded py-1.5 px-1.5 text-slate-800 bg-white">
+                <option value="">-- เลือก --</option>
+                ${opts.map(o => `<option value="${o}" ${val === o ? 'selected' : ''}>${o}</option>`).join('')}
+              </select>
+            </td>`;
+          } else if (f.type === 'number') {
+            return `<td class="p-1">
+              <input type="number" step="any" value="${val}" oninput="saveDraftCell('${f.key}', ${rIdx}, this.value)" placeholder="0"
+                class="w-full text-center border border-slate-200 rounded py-1.5 font-semibold text-slate-800 focus:border-sky-500 focus:outline-none" />
+            </td>`;
+          } else {
+            return `<td class="p-1">
+              <input type="text" value="${val}" oninput="saveDraftCell('${f.key}', ${rIdx}, this.value)" placeholder="-"
+                class="w-full text-center border border-slate-200 rounded py-1.5 text-slate-800 focus:border-sky-500 focus:outline-none" />
+            </td>`;
+          }
+        }).join('');
+
+        return `<tr>
+          <td class="py-1.5 font-bold text-slate-500 bg-slate-50">${rIdx + 1}</td>
+          ${cells}
+        </tr>`;
+      }).join('');
+    }
+
+    function saveDraftCell(fieldKey, rowIdx, val) {
+      const key = getCacheKey(curRep, curTrtIdx, curSubPt);
+      const slotData = ensureSubplotCache(key);
+      if (fieldKey === '__note__') {
+        slotData.note = val;
+      } else {
+        slotData.rows[rowIdx][fieldKey] = val;
+      }
+    }
+
+    function captureCollectorGps() {
+      if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
+      document.getElementById('colGps').value = 'กำลังค้นหา...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coord = `${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
+          document.getElementById('colGps').value = coord;
+          const key = getCacheKey(curRep, curTrtIdx, curSubPt);
+          ensureSubplotCache(key).gps = coord;
+        },
+        () => { document.getElementById('colGps').value = 'ดึงพิกัดไม่สำเร็จ'; },
+        { enableHighAccuracy: true }
+      );
+    }
+
+    function submitCollectorData() {
+      const p = selectedFeature.properties || {};
+      const plotId = String(p.plot_id || p.รหัสแปลง || '-');
+      const workDate = document.getElementById('colDate').value;
+
+      let savedSlotsCount = 0;
+
+      // วนลูปเก็บทุก Rep - Treatment - SubPoint ที่มีการกรอกข้อมูลในรอบนี้
+      Object.entries(draftSubplotCache).forEach(([slotKey, slotVal]) => {
+        const filledRows = slotVal.rows
+          .map((r, idx) => ({ sample_no: idx + 1, ...r }))
+          .filter(r => activeFormDef.fields.some(f => r[f.key] !== undefined && r[f.key] !== ''));
+
+        if (filledRows.length > 0) {
+          // แยกเลข Rep, TrtIdx, SubPt จาก key (R1_T0_P1)
+          const match = slotKey.match(/R(\d+)_T(\d+)_P(\d+)/);
+          const repNum = match ? Number(match[1]) : 1;
+          const trtIdx = match ? Number(match[2]) : 0;
+          const subPtNum = match ? Number(match[3]) : 1;
+          const trtName = activeLayout.treatments[trtIdx] || '-';
+
+          trialRecords.unshift({
+            id: 'REC-' + Date.now() + '-' + savedSlotsCount,
+            timestamp: new Date().toISOString(),
+            form_id: activeFormDef.id,
+            form_name: activeFormDef.name,
+            plot_id: plotId,
+            farmer_name: p.farmer_name || p.ชื่อชาวไร่ || '-',
+            work_date: workDate,
+            rep: repNum,
+            treatment: trtName,
+            sub_point: subPtNum,
+            gps: slotVal.gps || '-',
+            note: slotVal.note || '-',
+            fields_snapshot: activeFormDef.fields,
+            samples: filledRows,
+            synced: false
+          });
+          savedSlotsCount++;
+        }
+      });
+
+      if (savedSlotsCount === 0) return alert('กรุณากรอกข้อมูลอย่างน้อย 1 ช่องก่อนกดบันทึก');
+
+      localStorage.setItem('offline_trial_records', JSON.stringify(trialRecords));
+      const recCount = trialRecords.filter(r => String(r.plot_id) === plotId).length;
+      document.getElementById('plotActivityCount').textContent = recCount;
+      updatePendingBadge();
+      closeModal('collectorModal');
+      alert(`บันทึกข้อมูลเรียบร้อยแล้ว (${savedSlotsCount} แปลงย่อย/จุดสุ่ม)`);
+      if (navigator.onLine) syncPendingData();
+    }
+
+    // =========================================================================
+    // 7. ADMIN FORM DESIGNER (สร้าง/แก้ไขแบบฟอร์มและแชร์ Config)
+    // =========================================================================
+    function openAdminDesigner() {
+      renderAdminFormsList();
+      const el = document.getElementById('adminDesignerModal');
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeAdminDesigner() {
+      const el = document.getElementById('adminDesignerModal');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      if (selectedFeature) renderBottomSheetFormButtons();
+    }
+
+    function renderAdminFormsList() {
+      document.getElementById('adminFormCount').textContent = formDefinitions.length;
+      const box = document.getElementById('adminFormsList');
+      box.innerHTML = formDefinitions.map(f => `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-800 text-sm">${f.name}</span>
+              <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">${f.points} จุด × ${f.samples} ตัวอย่าง</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">
+              หัวข้อที่เก็บ: ${f.fields.map(x => `<span class="inline-block bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded mr-1 mb-1">${x.label}</span>`).join('')}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="openFormEditor('${f.id}')" class="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg font-semibold">แก้ไข</button>
+            <button onclick="deleteFormDefinition('${f.id}')" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg font-semibold">ลบ</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openFormEditor(formId) {
+      const container = document.getElementById('fe_fields_container');
+      container.innerHTML = '';
+
+      if (formId) {
+        const f = formDefinitions.find(x => x.id === formId);
+        document.getElementById('fe_title').textContent = 'แก้ไขแบบฟอร์ม';
+        document.getElementById('fe_id').value = f.id;
+        document.getElementById('fe_name').value = f.name;
+        document.getElementById('fe_color').value = f.color || 'sky';
+        document.getElementById('fe_points').value = f.points || 1;
+        document.getElementById('fe_samples').value = f.samples || 10;
+        f.fields.forEach(fld => addFieldRow(fld));
+      } else {
+        document.getElementById('fe_title').textContent = 'สร้างแบบฟอร์มใหม่';
+        document.getElementById('fe_id').value = '';
+        document.getElementById('fe_name').value = '';
+        document.getElementById('fe_color').value = 'sky';
+        document.getElementById('fe_points').value = 1;
+        document.getElementById('fe_samples').value = 10;
+        addFieldRow({ label: '', type: 'number', options: '' });
+      }
+      openModal('formEditorModal');
+    }
+
+    function addFieldRow(fld = { label: '', type: 'number', options: '' }) {
+      const container = document.getElementById('fe_fields_container');
+      const div = document.createElement('div');
+      div.className = 'bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2 field-row-item';
+      div.innerHTML = `
+        <div class="flex items-center gap-1.5">
+          <input type="text" class="fld-label flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800" placeholder="ชื่อหัวข้อ เช่น ความสูง (ซม.), Brix" value="${fld.label || ''}" />
+          <select onchange="toggleFieldOptionsInput(this)" class="fld-type bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 font-medium">
+            <option value="number" ${fld.type === 'number' ? 'selected' : ''}>ตัวเลข</option>
+            <option value="text" ${fld.type === 'text' ? 'selected' : ''}>ข้อความ</option>
+            <option value="select" ${fld.type === 'select' ? 'selected' : ''}>ตัวเลือก (Dropdown)</option>
+          </select>
+          <button type="button" onclick="this.closest('.field-row-item').remove()" class="text-rose-500 p-1 hover:bg-rose-50 rounded">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="fld-opt-box ${fld.type === 'select' ? '' : 'hidden'}">
+          <input type="text" class="fld-options w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px]" placeholder="พิมพ์ตัวเลือกคั่นด้วยลูกน้ำ เช่น ปกติ, น้อย, ปานกลาง, รุนแรง" value="${fld.options || ''}" />
+        </div>
+      `;
+      container.appendChild(div);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleFieldOptionsInput(sel) {
+      const box = sel.closest('.field-row-item').querySelector('.fld-opt-box');
+      box.classList.toggle('hidden', sel.value !== 'select');
+    }
+
+    function saveFormDefinition() {
+      const id = document.getElementById('fe_id').value || ('form_' + Date.now());
+      const name = document.getElementById('fe_name').value.trim();
+      if (!name) return alert('กรุณาตั้งชื่อแบบฟอร์ม');
+
+      const color = document.getElementById('fe_color').value;
+      const points = Math.max(1, parseInt(document.getElementById('fe_points').value) || 1);
+      const samples = Math.max(1, parseInt(document.getElementById('fe_samples').value) || 1);
+
+      const fields = [];
+      document.querySelectorAll('.field-row-item').forEach((row, idx) => {
+        const label = row.querySelector('.fld-label').value.trim();
+        const type = row.querySelector('.fld-type').value;
+        const options = row.querySelector('.fld-options').value.trim();
+        if (label) {
+          fields.push({ key: 'col_' + (idx + 1) + '_' + label.replace(/[^a-zA-Z0-9ก-๙]/g, ''), label, type, options });
+        }
+      });
+
+      if (fields.length === 0) return alert('กรุณาเพิ่มหัวข้อข้อมูลอย่างน้อย 1 รายการ');
+
+      const newDef = { id, name, color, points, samples, fields };
+      const existIdx = formDefinitions.findIndex(x => x.id === id);
+      if (existIdx >= 0) formDefinitions[existIdx] = newDef;
+      else formDefinitions.push(newDef);
+
+      localStorage.setItem('admin_form_definitions', JSON.stringify(formDefinitions));
+      closeModal('formEditorModal');
+      renderAdminFormsList();
+    }
+
+    function deleteFormDefinition(id) {
+      if (!confirm('ต้องการลบแบบฟอร์มนี้ใช่หรือไม่?')) return;
+      formDefinitions = formDefinitions.filter(x => x.id !== id);
+      localStorage.setItem('admin_form_definitions', JSON.stringify(formDefinitions));
+      renderAdminFormsList();
+    }
+
+    function exportAdminConfig() {
+      const config = {
+        exported_at: new Date().toISOString(),
+        formDefinitions,
+        plotLayouts
+      };
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `FieldGIS_AdminConfig_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importAdminConfig(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const cfg = JSON.parse(ev.target.result);
+          if (cfg.formDefinitions) {
+            formDefinitions = cfg.formDefinitions;
+            localStorage.setItem('admin_form_definitions', JSON.stringify(formDefinitions));
+          }
+          if (cfg.plotLayouts) {
+            plotLayouts = cfg.plotLayouts;
+            localStorage.setItem('admin_plot_layouts', JSON.stringify(plotLayouts));
+          }
+          renderAdminFormsList();
+          alert('นำเข้าการตั้งค่าฟอร์มและผังทดลองสำเร็จแล้ว!');
+        } catch (err) {
+          alert('ไฟล์ตั้งค่าไม่ถูกต้อง: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 8. DASHBOARD & EXPORT CSV (รองรับ ANOVA / สถิติ)
     // =========================================================================
     function openDashboard() {
+      const fSel = document.getElementById('dashFormSelect');
+      fSel.innerHTML = formDefinitions.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+      onDashFormChange();
+
       const el = document.getElementById('dashboardModal');
       el.classList.remove('hidden');
       el.classList.add('flex');
-      refreshDashboard();
     }
 
     function closeDashboard() {
@@ -807,457 +1326,145 @@
       el.classList.remove('flex');
     }
 
+    function onDashFormChange() {
+      const formId = document.getElementById('dashFormSelect').value;
+      const fDef = formDefinitions.find(f => f.id === formId);
+      const mSel = document.getElementById('dashMetricSelect');
+      if (!fDef) return;
+
+      const numFields = fDef.fields.filter(x => x.type === 'number');
+      mSel.innerHTML = numFields.length > 0
+        ? numFields.map(nf => `<option value="${nf.key}">ตัวแปร: ${nf.label}</option>`).join('')
+        : '<option value="">ไม่มีตัวแปรตัวเลข</option>';
+
+      refreshDashboard();
+    }
+
+    // ผูก event เปลี่ยนฟอร์มใน Dashboard
+    document.getElementById('dashFormSelect')?.addEventListener('change', onDashFormChange);
+
     function refreshDashboard() {
-      const yFilter = document.getElementById('dashFilterYear').value;
-      const zFilter = document.getElementById('dashFilterZone').value;
+      const formId = document.getElementById('dashFormSelect').value;
+      const metricKey = document.getElementById('dashMetricSelect').value;
+      const recs = trialRecords.filter(r => r.form_id === formId);
 
-      const filteredFeatures = (currentGeojson?.features || []).filter(f => {
-        const p = f.properties || {};
-        const y = String(p.year || p.ปีการผลิต || '');
-        const z = String(p.zone || p.เขต || '');
-        if (yFilter !== 'ALL' && y !== yFilter) return false;
-        if (zFilter !== 'ALL' && z !== zFilter) return false;
-        return true;
+      document.getElementById('kpiPlots').textContent = (currentGeojson?.features || []).length;
+      document.getElementById('kpiRecords').textContent = recs.length;
+      document.getElementById('kpiPending').textContent = trialRecords.filter(r => !r.synced).length;
+
+      // คำนวณค่าเฉลี่ยแยกตาม Treatment
+      const trtGroups = {};
+      let allNums = [];
+
+      recs.forEach(r => {
+        const vals = (r.samples || []).map(s => parseFloat(s[metricKey])).filter(v => !isNaN(v));
+        if (vals.length > 0) {
+          allNums.push(...vals);
+          if (!trtGroups[r.treatment]) trtGroups[r.treatment] = [];
+          trtGroups[r.treatment].push(...vals);
+        }
       });
 
-      const validPlotIds = new Set(filteredFeatures.map(f => String(f.properties?.plot_id || f.properties?.รหัสแปลง || '-')));
-      const filteredGrowth = growthLogs.filter(g => validPlotIds.has(String(g.plot_id)));
-      const filteredPest = pestLogs.filter(p => validPlotIds.has(String(p.plot_id)));
+      const overallMean = allNums.length > 0 ? (allNums.reduce((a, b) => a + b, 0) / allNums.length).toFixed(2) : '-';
+      document.getElementById('kpiMeanVal').textContent = overallMean;
 
-      let totalArea = 0;
-      const varietyAreaMap = {};
-      filteredFeatures.forEach(f => {
-        const p = f.properties || {};
-        const a = parseFloat(p.area_rai || p.พื้นที่);
-        const areaVal = isNaN(a) ? calcAreaRai(f) : a;
-        totalArea += areaVal;
-
-        const varName = p.variety || p.พันธุ์อ้อย || 'ไม่ระบุพันธุ์';
-        varietyAreaMap[varName] = (varietyAreaMap[varName] || 0) + areaVal;
-      });
-
-      const surveyedPlotIds = new Set([
-        ...filteredGrowth.map(g => String(g.plot_id)),
-        ...filteredPest.map(p => String(p.plot_id))
-      ]);
-      const surveyedPct = filteredFeatures.length > 0 ? ((surveyedPlotIds.size / filteredFeatures.length) * 100).toFixed(0) : 0;
-
-      const validHeights = filteredGrowth.map(g => parseFloat(g.avg_height_cm)).filter(v => !isNaN(v));
-      const overallAvgHeight = validHeights.length > 0 ? (validHeights.reduce((a, b) => a + b, 0) / validHeights.length).toFixed(1) : '0.0';
-
-      document.getElementById('kpiPlots').textContent = filteredFeatures.length;
-      document.getElementById('kpiSurveyed').textContent = `สำรวจแล้ว ${surveyedPlotIds.size} แปลง (${surveyedPct}%)`;
-      document.getElementById('kpiArea').textContent = totalArea.toFixed(2);
-      document.getElementById('kpiAvgHeight').textContent = overallAvgHeight;
-      document.getElementById('kpiGrowthCount').textContent = `จาก ${filteredGrowth.length} รอบการวัด`;
-      document.getElementById('kpiPestCount').textContent = filteredPest.length;
-
-      if (filteredPest.length > 0) {
-        const topPest = [...filteredPest].sort((a, b) => parseFloat(b.infected_percent) - parseFloat(a.infected_percent))[0];
-        document.getElementById('kpiMaxPest').textContent = `สูงสุด: ${topPest.species} (${topPest.infected_percent}%)`;
-      } else {
-        document.getElementById('kpiMaxPest').textContent = 'ยังไม่พบรายงานการระบาด';
-      }
-
-      const stageLabels = ['2 เดือน', '4 เดือน', '6 เดือน', '8-10 เดือน', '12 เดือน'];
-      const stageCodes = ['FM-AG-006', 'FM-AG-007', 'FM-AG-008', 'FM-AG-009', 'FM-AG-010'];
-      const stageAvgHeights = stageCodes.map(code => {
-        const items = filteredGrowth.filter(g => g.form_code === code).map(g => parseFloat(g.avg_height_cm)).filter(v => !isNaN(v));
-        return items.length > 0 ? (items.reduce((a, b) => a + b, 0) / items.length).toFixed(1) : 0;
-      });
+      const labels = Object.keys(trtGroups);
+      const means = labels.map(k => (trtGroups[k].reduce((a, b) => a + b, 0) / trtGroups[k].length).toFixed(2));
 
       if (typeof Chart !== 'undefined') {
-        if (growthChartInstance) growthChartInstance.destroy();
-        growthChartInstance = new Chart(document.getElementById('growthChart'), {
+        if (trtChartInstance) trtChartInstance.destroy();
+        trtChartInstance = new Chart(document.getElementById('trtCompareChart'), {
           type: 'bar',
           data: {
-            labels: stageLabels,
-            datasets: [{ label: 'ความสูงเฉลี่ย (ซม.)', data: stageAvgHeights, backgroundColor: '#0284c7', borderRadius: 6 }]
+            labels: labels.length ? labels : ['ยังไม่มีข้อมูล'],
+            datasets: [{
+              label: 'ค่าเฉลี่ย',
+              data: means.length ? means : [0],
+              backgroundColor: '#4f46e5',
+              borderRadius: 6
+            }]
           },
           options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
         });
-
-        if (varietyChartInstance) varietyChartInstance.destroy();
-        varietyChartInstance = new Chart(document.getElementById('varietyChart'), {
-          type: 'doughnut',
-          data: {
-            labels: Object.keys(varietyAreaMap),
-            datasets: [{ data: Object.values(varietyAreaMap).map(v => v.toFixed(2)), backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'] }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { family: 'Prompt', size: 11 } } } } }
-        });
-
-        const pestAgg = {};
-        filteredPest.forEach(p => {
-          if (!pestAgg[p.species]) pestAgg[p.species] = [];
-          pestAgg[p.species].push(parseFloat(p.infected_percent) || 0);
-        });
-        const pestNames = Object.keys(pestAgg);
-        const pestAvgPct = pestNames.map(k => (pestAgg[k].reduce((a, b) => a + b, 0) / pestAgg[k].length).toFixed(1));
-
-        if (pestChartInstance) pestChartInstance.destroy();
-        pestChartInstance = new Chart(document.getElementById('pestChart'), {
-          type: 'bar',
-          data: {
-            labels: pestNames.length ? pestNames : ['ยังไม่มีข้อมูลสำรวจ'],
-            datasets: [{ label: 'เปอร์เซ็นต์การเข้าทำลายเฉลี่ย (%)', data: pestAvgPct.length ? pestAvgPct : [0], backgroundColor: '#e11d48', borderRadius: 6 }]
-          },
-          options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, max: 100 } } }
-        });
       }
 
-      const tbody = document.getElementById('dashPlotTableBody');
-      tbody.innerHTML = filteredFeatures.map(f => {
-        const p = f.properties || {};
-        const plotId = String(p.plot_id || p.รหัสแปลง || '-');
-        const area = parseFloat(p.area_rai || p.พื้นที่);
-        const areaStr = isNaN(area) ? calcAreaRai(f).toFixed(2) : area.toFixed(2);
-
-        const plotGrowth = filteredGrowth.filter(g => String(g.plot_id) === plotId);
-        const plotPest = filteredPest.filter(x => String(x.plot_id) === plotId);
-        const isDone = plotGrowth.length > 0 || plotPest.length > 0;
-        const latestH = plotGrowth.length > 0 ? `${plotGrowth[0].avg_height_cm} ซม.` : '-';
-
+      // ตารางสรุปล่าสุด
+      const tbody = document.getElementById('dashSummaryBody');
+      tbody.innerHTML = recs.slice(0, 30).map(r => {
+        const vals = (r.samples || []).map(s => parseFloat(s[metricKey])).filter(v => !isNaN(v));
+        const rowMean = vals.length > 0 ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : '-';
         return `<tr class="hover:bg-slate-50">
-          <td class="py-2.5 px-3 font-bold text-sky-700">${plotId}</td>
-          <td class="py-2.5 px-3 text-slate-700">${p.farmer_name || p.ชื่อชาวไร่ || '-'}</td>
-          <td class="py-2.5 px-3 text-slate-600">${p.variety || p.พันธุ์อ้อย || '-'}</td>
-          <td class="py-2.5 px-3 text-right font-medium">${areaStr}</td>
-          <td class="py-2.5 px-3 text-center">
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-              ${isDone ? `เก็บแล้ว (${plotGrowth.length + plotPest.length})` : 'รอสำรวจ'}
-            </span>
-          </td>
-          <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${latestH}</td>
-          <td class="py-2.5 px-3 text-center">
-            <button onclick="jumpToPlotOnMap('${plotId}')" class="text-sky-600 hover:underline font-medium">ดูบนแผนที่</button>
-          </td>
+          <td class="py-2 px-3 text-slate-600">${r.work_date}</td>
+          <td class="py-2 px-3 font-bold text-sky-700">${r.plot_id}</td>
+          <td class="py-2 px-3">ซ้ำ ${r.rep}</td>
+          <td class="py-2 px-3 font-semibold text-indigo-700">${r.treatment}</td>
+          <td class="py-2 px-3 text-right font-bold text-slate-800">${rowMean}</td>
+          <td class="py-2 px-3 text-slate-500">${r.note}</td>
         </tr>`;
       }).join('');
     }
 
-    // =========================================================================
-    // ฟอร์ม A: การเจริญเติบโตอ้อย (4 จุด × 10 ต้น)
-    // =========================================================================
-    function openGrowthModal() {
-      if (!selectedFeature) return;
-      const p = selectedFeature.properties || {};
-      document.getElementById('g_plot_id').textContent = p.plot_id || p.รหัสแปลง || '-';
-      document.getElementById('g_farmer').textContent = p.farmer_name || p.ชื่อชาวไร่ || '-';
-      document.getElementById('g_date').value = new Date().toISOString().split('T')[0];
-      document.getElementById('g_note').value = '';
+    function exportSelectedFormCSV() {
+      const formId = document.getElementById('dashFormSelect').value;
+      const fDef = formDefinitions.find(f => f.id === formId);
+      const recs = trialRecords.filter(r => r.form_id === formId);
+      if (recs.length === 0) return alert('ยังไม่มีข้อมูลในแบบฟอร์มนี้');
 
-      draftPointsData = {};
-      for (let i = 1; i <= TOTAL_POINTS; i++) {
-        draftPointsData[i] = {
-          row_space: '', clump_count: '', stalk_count: '', gps: '',
-          plants: Array.from({ length: PLANTS_PER_POINT }, () => ({ h: '', d: '', nodes: '', weight: '' }))
-        };
-      }
-      activePoint = 1;
-      onGrowthStageChange();
-      openModal('growthModal');
-    }
+      const dynamicCols = fDef.fields.map(f => f.label);
+      const dynamicKeys = fDef.fields.map(f => f.key);
 
-    function onGrowthStageChange() {
-      const stage = document.getElementById('g_stage').value;
-      const head = document.getElementById('plantTableHead');
+      const headers = ['Record_ID', 'Date', 'Plot_ID', 'Farmer', 'Rep', 'Treatment', 'Sub_Point', 'Sample_No', ...dynamicCols, 'GPS', 'Note'];
+      const rows = [];
 
-      if (stage === 'FM-AG-006' || stage === 'FM-AG-007') {
-        document.getElementById('lbl_count_unit').textContent = 'จำนวนกอ/หลุม';
-        document.getElementById('lbl_stalk_unit').textContent = 'จำนวนหน่อ';
-        head.innerHTML = `<tr><th class="py-1.5 w-12">ต้นที่</th><th>ความสูง (ซม.)</th><th>หมายเหตุต้น</th></tr>`;
-      } else if (stage === 'FM-AG-008') {
-        document.getElementById('lbl_count_unit').textContent = 'จำนวนกอ';
-        document.getElementById('lbl_stalk_unit').textContent = 'จำนวนลำ';
-        head.innerHTML = `<tr><th class="py-1.5 w-12">ต้นที่</th><th>ความสูง (ซม.)</th><th>เส้นผ่านศูนย์กลาง (ซม.)</th></tr>`;
-      } else {
-        document.getElementById('lbl_count_unit').textContent = 'จำนวนกอ';
-        document.getElementById('lbl_stalk_unit').textContent = 'จำนวนลำเก็บเกี่ยว';
-        head.innerHTML = `<tr><th class="py-1.5 w-10">ต้น</th><th>สูง (ซม.)</th><th>Ø (ซม.)</th><th>ปล้อง</th><th>นน.ลำ (กก.)</th></tr>`;
-      }
-      renderActivePointInputs();
-    }
-
-    function selectSamplePoint(ptNum) {
-      saveCurrentPointToMemory();
-      activePoint = ptNum;
-      renderActivePointInputs();
-    }
-
-    function renderActivePointInputs() {
-      const stage = document.getElementById('g_stage').value;
-      const data = draftPointsData[activePoint];
-
-      document.querySelectorAll('.pt-btn').forEach(btn => {
-        const pt = Number(btn.dataset.pt);
-        const hasData = draftPointsData[pt].plants.some(pl => pl.h !== '') || draftPointsData[pt].stalk_count !== '';
-        btn.className = `pt-btn py-2.5 rounded-xl font-bold border text-center text-xs transition ${
-          pt === activePoint ? 'bg-sky-600 text-white border-sky-600 shadow-sm' :
-          hasData ? 'bg-emerald-50 text-emerald-700 border-emerald-400' : 'bg-white text-slate-600 border-slate-300'
-        }`;
+      recs.forEach(r => {
+        (r.samples || []).forEach(s => {
+          const vals = dynamicKeys.map(k => `"${String(s[k] ?? '').replace(/"/g, '""')}"`);
+          rows.push([
+            r.id, r.work_date, `"${r.plot_id}"`, `"${r.farmer_name}"`,
+            r.rep, `"${r.treatment}"`, r.sub_point, s.sample_no,
+            ...vals, `"${r.gps}"`, `"${r.note}"`
+          ].join(','));
+        });
       });
 
-      document.getElementById('currentPtLabel').textContent = activePoint;
-      document.getElementById('pt_row_space').value = data.row_space;
-      document.getElementById('pt_clump_count').value = data.clump_count;
-      document.getElementById('pt_stalk_count').value = data.stalk_count;
-      document.getElementById('g_gps').textContent = data.gps || 'ยังไม่ได้ดึงพิกัด';
-
-      const tbody = document.getElementById('plantTableBody');
-      tbody.innerHTML = data.plants.map((pl, idx) => {
-        if (stage === 'FM-AG-006' || stage === 'FM-AG-007') {
-          return `<tr>
-            <td class="py-1.5 font-bold text-slate-600 bg-slate-50">${idx + 1}</td>
-            <td class="p-1"><input type="number" step="0.1" value="${pl.h}" oninput="updatePlantField(${idx}, 'h', this.value)" placeholder="0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold text-slate-800" /></td>
-            <td class="p-1"><input type="text" value="${pl.nodes}" oninput="updatePlantField(${idx}, 'nodes', this.value)" placeholder="-" class="w-full text-center border border-slate-200 rounded py-1 text-slate-700" /></td>
-          </tr>`;
-        } else if (stage === 'FM-AG-008') {
-          return `<tr>
-            <td class="py-1.5 font-bold text-slate-600 bg-slate-50">${idx + 1}</td>
-            <td class="p-1"><input type="number" step="0.1" value="${pl.h}" oninput="updatePlantField(${idx}, 'h', this.value)" placeholder="0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold text-slate-800" /></td>
-            <td class="p-1"><input type="number" step="0.01" value="${pl.d}" oninput="updatePlantField(${idx}, 'd', this.value)" placeholder="0.0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold text-slate-800" /></td>
-          </tr>`;
-        } else {
-          return `<tr>
-            <td class="py-1.5 font-bold text-slate-600 bg-slate-50">${idx + 1}</td>
-            <td class="p-1"><input type="number" step="0.1" value="${pl.h}" oninput="updatePlantField(${idx}, 'h', this.value)" placeholder="0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold" /></td>
-            <td class="p-1"><input type="number" step="0.01" value="${pl.d}" oninput="updatePlantField(${idx}, 'd', this.value)" placeholder="0.0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold" /></td>
-            <td class="p-1"><input type="number" value="${pl.nodes}" oninput="updatePlantField(${idx}, 'nodes', this.value)" placeholder="0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold" /></td>
-            <td class="p-1"><input type="number" step="0.01" value="${pl.weight}" oninput="updatePlantField(${idx}, 'weight', this.value)" placeholder="0.0" class="w-full text-center border border-slate-200 rounded py-1 font-semibold" /></td>
-          </tr>`;
-        }
-      }).join('');
-      calcPointAverage();
-    }
-
-    function saveCurrentPointToMemory() {
-      const d = draftPointsData[activePoint];
-      d.row_space = document.getElementById('pt_row_space').value;
-      d.clump_count = document.getElementById('pt_clump_count').value;
-      d.stalk_count = document.getElementById('pt_stalk_count').value;
-    }
-
-    function updatePlantField(idx, field, val) {
-      draftPointsData[activePoint].plants[idx][field] = val;
-      calcPointAverage();
-    }
-
-    function calcPointAverage() {
-      const heights = draftPointsData[activePoint].plants.map(p => parseFloat(p.h)).filter(v => !isNaN(v));
-      const avg = heights.length ? (heights.reduce((a, b) => a + b, 0) / heights.length).toFixed(1) : '0';
-      document.getElementById('ptAvgBadge').textContent = `เฉลี่ยสูง (${heights.length}/${PLANTS_PER_POINT} ต้น): ${avg} ซม.`;
-    }
-
-    function submitGrowthForm() {
-      saveCurrentPointToMemory();
-      const p = selectedFeature.properties || {};
-      const plotId = String(p.plot_id || p.รหัสแปลง || '-');
-      const formCode = document.getElementById('g_stage').value;
-
-      const filledPoints = [];
-      let allHeights = [];
-      for (let i = 1; i <= TOTAL_POINTS; i++) {
-        const pt = draftPointsData[i];
-        const validHeights = pt.plants.map(x => parseFloat(x.h)).filter(v => !isNaN(v));
-        if (validHeights.length > 0 || pt.stalk_count !== '' || pt.clump_count !== '') {
-          allHeights.push(...validHeights);
-          filledPoints.push({ point_no: i, ...pt });
-        }
-      }
-
-      if (filledPoints.length === 0) return alert('กรุณากรอกข้อมูลอย่างน้อย 1 จุดสุ่ม');
-
-      const avgHeight = allHeights.length ? (allHeights.reduce((a, b) => a + b, 0) / allHeights.length).toFixed(1) : '-';
-
-      const record = {
-        id: 'GRW-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        form_code: formCode,
-        plot_id: plotId,
-        farmer_name: p.farmer_name || p.ชื่อชาวไร่ || '-',
-        variety: p.variety || p.พันธุ์อ้อย || '-',
-        work_date: document.getElementById('g_date').value,
-        points_count: filledPoints.length,
-        avg_height_cm: avgHeight,
-        points_detail: filledPoints,
-        note: document.getElementById('g_note').value.trim() || '-',
-        synced: false
-      };
-
-      growthLogs.unshift(record);
-      localStorage.setItem('offline_growth_logs', JSON.stringify(growthLogs));
-      updatePlotRecordCount(plotId);
-      updatePendingBadge();
-      closeModal('growthModal');
-      alert(`บันทึก ${formCode} (${filledPoints.length} จุดสุ่ม, รวม ${allHeights.length} ต้น) เรียบร้อยแล้ว`);
-      if (navigator.onLine) syncPendingData();
+      const csv = '﻿' + [headers.join(','), ...rows].join('
+');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${fDef.name}_TrialData_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
     }
 
     // =========================================================================
-    // ฟอร์ม B: บันทึกโรคและแมลง (FM-AG-017)
+    // 9. ประวัติ, ซิงก์ Google Sheets, และเครื่องมือแผนที่
     // =========================================================================
-    function openPestModal() {
-      if (!selectedFeature) return;
-      const p = selectedFeature.properties || {};
-      document.getElementById('p_plot_id').textContent = p.plot_id || p.รหัสแปลง || '-';
-      document.getElementById('p_farmer').textContent = p.farmer_name || p.ชื่อชาวไร่ || '-';
-      document.getElementById('p_date').value = new Date().toISOString().split('T')[0];
-      document.getElementById('p_infected_count').value = 0;
-      document.getElementById('p_advice').value = '';
-      document.getElementById('p_gps').textContent = currentUserCoords ? `${currentUserCoords[0].toFixed(6)},${currentUserCoords[1].toFixed(6)}` : 'ยังไม่ได้จับพิกัด';
-      updatePestOptions();
-      calcPestPercent();
-      openModal('pestModal');
-    }
-
-    function updatePestOptions() {
-      const cat = document.querySelector('input[name="p_category"]:checked').value;
-      const sel = document.getElementById('p_species');
-      sel.innerHTML = PEST_LIST[cat].map(item => `<option value="${item}">${item}</option>`).join('');
-    }
-
-    function calcPestPercent() {
-      const total = parseFloat(document.getElementById('p_total_checked').value) || 0;
-      const inf = parseFloat(document.getElementById('p_infected_count').value) || 0;
-      const pct = total > 0 ? ((inf / total) * 100).toFixed(1) : 0;
-      let level = 'ปกติ';
-      if (pct >= 20) level = 'รุนแรงมาก';
-      else if (pct >= 10) level = 'ปานกลาง';
-      else if (pct > 0) level = 'เริ่มพบการระบาด';
-      document.getElementById('p_percent_display').textContent = `${pct} % (${level})`;
-    }
-
-    function submitPestForm() {
-      const p = selectedFeature.properties || {};
-      const plotId = String(p.plot_id || p.รหัสแปลง || '-');
-      const total = parseFloat(document.getElementById('p_total_checked').value) || 0;
-      const inf = parseFloat(document.getElementById('p_infected_count').value) || 0;
-      const pct = total > 0 ? ((inf / total) * 100).toFixed(1) : '0';
-
-      const record = {
-        id: 'PST-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        form_code: 'FM-AG-017',
-        plot_id: plotId,
-        farmer_name: p.farmer_name || p.ชื่อชาวไร่ || '-',
-        work_date: document.getElementById('p_date').value,
-        sample_point: document.getElementById('p_point').value,
-        category: document.querySelector('input[name="p_category"]:checked').value,
-        species: document.getElementById('p_species').value,
-        total_checked: total,
-        infected_count: inf,
-        infected_percent: pct,
-        advice: document.getElementById('p_advice').value.trim() || '-',
-        gps: document.getElementById('p_gps').textContent,
-        synced: false
-      };
-
-      pestLogs.unshift(record);
-      localStorage.setItem('offline_pest_logs', JSON.stringify(pestLogs));
-      updatePlotRecordCount(plotId);
-      updatePendingBadge();
-      closeModal('pestModal');
-      alert('บันทึกแบบฟอร์ม FM-AG-017 ลงเครื่องเรียบร้อยแล้ว');
-      if (navigator.onLine) syncPendingData();
-    }
-
-    // =========================================================================
-    // ประวัติ, GPS, Export CSV, Sync
-    // =========================================================================
-    function capturePointGps(targetElementId) {
-      if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
-      document.getElementById(targetElementId).textContent = 'กำลังค้นหา...';
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const coordStr = `${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
-          currentUserCoords = [pos.coords.latitude, pos.coords.longitude];
-          document.getElementById(targetElementId).textContent = coordStr;
-          if (targetElementId === 'g_gps') draftPointsData[activePoint].gps = coordStr;
-        },
-        () => { document.getElementById(targetElementId).textContent = 'ดึงพิกัดไม่สำเร็จ'; },
-        { enableHighAccuracy: true }
-      );
-    }
-
     function openHistoryModal() {
       if (!selectedFeature) return;
       const plotId = String(selectedFeature.properties.plot_id || selectedFeature.properties.รหัสแปลง || '-');
       document.getElementById('histPlotId').textContent = plotId;
 
-      const gList = growthLogs.filter(x => String(x.plot_id) === plotId);
-      const pList = pestLogs.filter(x => String(x.plot_id) === plotId);
+      const list = trialRecords.filter(r => String(r.plot_id) === plotId);
       const box = document.getElementById('historyList');
-
-      if (gList.length === 0 && pList.length === 0) {
-        box.innerHTML = '<p class="text-center text-slate-400 py-6">ยังไม่มีประวัติการบันทึกในแปลงนี้</p>';
+      if (list.length === 0) {
+        box.innerHTML = '<p class="text-center text-slate-400 py-6">ยังไม่มีประวัติการเก็บข้อมูลในแปลงนี้</p>';
       } else {
-        const gHtml = gList.map(g => `
-          <div class="border border-sky-200 rounded-xl p-3 bg-sky-50/50">
-            <div class="flex justify-between font-bold text-sky-700">
-              <span>${g.form_code} (การเจริญเติบโต)</span>
-              <span>${g.work_date}</span>
+        box.innerHTML = list.map(r => `
+          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+            <div class="flex justify-between font-bold text-indigo-700">
+              <span>${r.form_name}</span>
+              <span>${r.work_date}</span>
             </div>
-            <div class="text-slate-600 mt-1">เก็บข้อมูล ${g.points_count} จุดสุ่ม | ความสูงเฉลี่ย: <b>${g.avg_height_cm} ซม.</b></div>
-            <div class="text-slate-500 mt-0.5">หมายเหตุ: ${g.note}</div>
-          </div>`).join('');
-
-        const pHtml = pList.map(p => `
-          <div class="border border-rose-200 rounded-xl p-3 bg-rose-50/50">
-            <div class="flex justify-between font-bold text-rose-700">
-              <span>${p.form_code} (${p.category})</span>
-              <span>${p.work_date}</span>
-            </div>
-            <div class="text-slate-700 mt-1">พบ: <b>${p.species}</b> (${p.infected_percent}%) ที่ ${p.sample_point}</div>
-            <div class="text-slate-500 mt-0.5">แนวทางจัดการ: ${p.advice}</div>
-          </div>`).join('');
-
-        box.innerHTML = gHtml + pHtml;
+            <div class="text-slate-700 mt-1 font-medium">ซ้ำที่ ${r.rep} | ทรีตเมนต์: <span class="text-sky-700">${r.treatment}</span> (${r.samples.length} ตัวอย่าง)</div>
+            <div class="text-slate-400 text-[11px] mt-0.5">GPS: ${r.gps} | หมายเหตุ: ${r.note}</div>
+          </div>
+        `).join('');
       }
       openModal('historyModal');
     }
 
-    function exportGrowthCSV() {
-      if (growthLogs.length === 0) return alert('ยังไม่มีข้อมูลการเจริญเติบโต');
-      const headers = ['ID', 'Form_Code', 'Date', 'Plot_ID', 'Farmer', 'Point_No', 'Row_Space_m', 'Clump_Count', 'Stalk_Count', 'Plant_No', 'Height_cm', 'Diameter_cm', 'Nodes', 'Weight_kg', 'GPS', 'Note'];
-      const rows = [];
-      growthLogs.forEach(log => {
-        log.points_detail.forEach(pt => {
-          pt.plants.forEach((pl, idx) => {
-            if (pl.h || pl.d || pl.nodes || pl.weight) {
-              rows.push([
-                log.id, log.form_code, log.work_date, `"${log.plot_id}"`, `"${log.farmer_name}"`,
-                pt.point_no, pt.row_space, pt.clump_count, pt.stalk_count,
-                idx + 1, pl.h, pl.d, `"${pl.nodes}"`, pl.weight, `"${pt.gps}"`, `"${log.note}"`
-              ].join(','));
-            }
-          });
-        });
-      });
-      downloadCSV(headers, rows, `FM-AG-006_010_Growth_4x10_${new Date().toISOString().slice(0,10)}.csv`);
-    }
-
-    function exportPestCSV() {
-      if (pestLogs.length === 0) return alert('ยังไม่มีข้อมูลโรคและแมลง');
-      const headers = ['ID', 'Form_Code', 'Date', 'Plot_ID', 'Farmer', 'Sample_Point', 'Category', 'Species', 'Total_Checked', 'Infected_Count', 'Infected_Percent', 'Advice', 'GPS'];
-      const rows = pestLogs.map(p => [
-        p.id, p.form_code, p.work_date, `"${p.plot_id}"`, `"${p.farmer_name}"`, `"${p.sample_point}"`,
-        `"${p.category}"`, `"${p.species}"`, p.total_checked, p.infected_count, p.infected_percent, `"${p.advice}"`, `"${p.gps}"`
-      ].join(','));
-      downloadCSV(headers, rows, `FM-AG-017_Pest_${new Date().toISOString().slice(0,10)}.csv`);
-    }
-
-    function downloadCSV(headers, rows, filename) {
-      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      a.click();
-    }
-
     function updatePendingBadge() {
-      const pending = growthLogs.filter(x => !x.synced).length + pestLogs.filter(x => !x.synced).length;
+      const pending = trialRecords.filter(x => !x.synced).length;
       document.getElementById('pendingCount').textContent = pending;
       document.getElementById('syncBtn').classList.toggle('hidden', pending === 0);
     }
@@ -1265,20 +1472,17 @@
     async function syncPendingData() {
       const gasUrl = localStorage.getItem('gas_webapp_url');
       if (!gasUrl) return;
-      const pendingGrowth = growthLogs.filter(x => !x.synced);
-      const pendingPest = pestLogs.filter(x => !x.synced);
-      if (pendingGrowth.length === 0 && pendingPest.length === 0) return;
+      const pending = trialRecords.filter(x => !x.synced);
+      if (pending.length === 0) return;
 
       try {
         const res = await fetch(gasUrl, {
           method: 'POST',
-          body: JSON.stringify({ growth: pendingGrowth, pest: pendingPest })
+          body: JSON.stringify({ trial_records: pending })
         });
         if (res.ok) {
-          growthLogs.forEach(x => x.synced = true);
-          pestLogs.forEach(x => x.synced = true);
-          localStorage.setItem('offline_growth_logs', JSON.stringify(growthLogs));
-          localStorage.setItem('offline_pest_logs', JSON.stringify(pestLogs));
+          trialRecords.forEach(x => x.synced = true);
+          localStorage.setItem('offline_trial_records', JSON.stringify(trialRecords));
           updatePendingBadge();
         }
       } catch (e) { console.log('รอสัญญาณอินเทอร์เน็ตเพื่อซิงก์'); }
@@ -1290,11 +1494,10 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
-          const parsed = JSON.parse(ev.target.result);
-          currentGeojson = parsed;
+          currentGeojson = JSON.parse(ev.target.result);
           localStorage.setItem('offline_qgis_geojson', JSON.stringify(currentGeojson));
           populateFilters(); renderPolygons(); fitAllPlots(); closeModal('importModal');
-          alert(`นำเข้าสำเร็จ ${parsed.features.length} แปลง`);
+          alert(`นำเข้าสำเร็จ ${currentGeojson.features.length} แปลง`);
         } catch (err) { alert('ไฟล์ไม่ถูกต้อง: ' + err.message); }
       };
       reader.readAsText(file);
@@ -1310,7 +1513,6 @@
       if (!navigator.geolocation || !map) return;
       navigator.geolocation.getCurrentPosition((pos) => {
         const { latitude, longitude } = pos.coords;
-        currentUserCoords = [latitude, longitude];
         if (userMarker) map.removeLayer(userMarker);
         userMarker = L.circleMarker([latitude, longitude], { radius: 9, fillColor: '#0284c7', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map);
         map.setView([latitude, longitude], 17);
@@ -1318,9 +1520,14 @@
     }
 
     function fitAllPlots() {
-      if (map && geojsonLayer && geojsonLayer.getBounds().isValid()) {
-        map.fitBounds(geojsonLayer.getBounds(), { padding: [30, 30] });
-      }
+      if (map && geojsonLayer && geojsonLayer.getBounds().isValid()) map.fitBounds(geojsonLayer.getBounds(), { padding: [30, 30] });
+    }
+
+    function toggleBaseMap() {
+      if (!map || baseLayers.length === 0) return;
+      map.removeLayer(baseLayers[currentBaseIdx]);
+      currentBaseIdx = (currentBaseIdx + 1) % baseLayers.length;
+      baseLayers[currentBaseIdx].addTo(map);
     }
 
     function toggleMeasureMode() {
